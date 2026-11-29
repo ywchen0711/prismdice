@@ -6,7 +6,7 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText } from './data.js';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { Field, TIER, tierAt } from './field.js?v=7';
+import { Field, TIER, tierAt } from './field.js?v=8';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=3';
 import { Stage, Die } from './stage.js';
@@ -83,10 +83,20 @@ function enterRegion(r) {
 function openChest(c) {
   S.opened = S.opened || {}; if (S.opened[c.id]) return; S.opened[c.id] = 1;
   const tier = tierAt(c.pos.x, c.pos.z) || 'meadow', Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), k = Math.random(); sfx('chest');
+  // the crown of a climb: many coins, and a good die or a rare monster as well (the hardest climbs better still)
+  if (c.climb) {
+    const n = Math.round(Z.pay * 18 * (c.hard ? 2 : 1) * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; jingle('crystal');
+    let extra;
+    if (Math.random() < 0.5) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + 2 + (c.hard ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)]; gain(B.id, Math.max(1, Z.lv[1])); extra = L(`還有 ${B.name}（${ra}）！`, `and ${B.name} (${ra})!`); }
+    else { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + 1 + (c.hard ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; extra = L(`還有一顆${DICE[d].name}！`, `and a ${DICE[d].name}!`); }
+    toast(L(`🏆 登頂寶箱：🪙 ${fmt(n)}，`, `🏆 Summit chest: 🪙 ${fmt(n)}, `) + extra); save(); render(); return;
+  }
+  // a chest up high holds more
+  const high = 1 + Math.max(0, c.pos.y - 12) / 10;
   if (k < 0.18) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.3 + teamBonus('luck') ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)], r = gain(B.id, Math.max(1, Z.lv[0]));
     toast(L(`寶箱裡有一隻 ${B.name}（${ra}）！`, `A ${B.name} (${ra}) was in the chest!`) + (r.kind === 'star' ? L(' 升星！', ' Star up!') : '')); jingle('crystal'); }
   else if (k < 0.33) { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.25 ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; toast(L(`寶箱裡有一顆${DICE[d].name}！（到骰子店免費擲）`, `A ${DICE[d].name} was in the chest! (roll it free in the dice shop)`)); }
-  else { const n = Math.round(Z.pay * (4 + Math.random() * 5) * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; toast(L(`寶箱：🪙 ${fmt(n)}`, `Chest: 🪙 ${fmt(n)}`)); }
+  else { const n = Math.round(Z.pay * (4 + Math.random() * 5) * high * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; toast(L(`寶箱：🪙 ${fmt(n)}`, `Chest: 🪙 ${fmt(n)}`)); }
   save(); render();
 }
 // a home stone: touched once, it can be travelled to from the map
@@ -108,7 +118,7 @@ function render() {
 function worldTab(w) {
   w.className = 'panel clear'; const r = world.reg, tier = r ? TIER[r] : null, Z = tier ? ZONES[tier] : null;
   const hud = h('div', 'panel', `<div style="font-size:18px;color:var(--gold)">${regionName(r) || ''}</div>` + (Z ? `<div class="small">Lv ${Z.lv[0]}–${Z.lv[1]} · 🪙 ${fmt(Z.pay)}+ · ${Z.els.map(elTag).join('')}</div>` : `<div class="small">${L('村莊：沒有怪物', 'A village: no monsters')}</div>`)
-    + `<div class="small">${L('搖桿／WASD 移動、⤒／空白鍵跳、拖曳轉視角。山上、海島、遺跡藏著寶箱與 ✨稀有怪物，八個險要之地有傳說之獸。', 'Stick / WASD to move, ⤒ / Space to jump, drag to look. Chests and ✨ rare monsters hide on peaks, isles and ruins; legendary beasts wait in eight hard places.')}</div>`);
+    + `<div class="small">${L('搖桿／WASD 移動、⤒／空白鍵跳（按住 »／Shift 再跳是三格高跳）、拖曳轉視角。金色光柱是攀爬難關，登頂有大獎；越高的地方寶物越好、✨稀有怪物越多；八個險要之地有傳說之獸。', 'Stick / WASD to move, ⤒ / Space to jump (hold » / Shift for a three-block high jump), drag to look. Golden beams mark climbs with big prizes at the top; the higher, the richer the chests and the more ✨ rare monsters; legendary beasts wait in eight hard places.')}</div>`);
   hud.style.cssText = 'display:inline-block;padding:8px 12px;max-width:min(440px,92vw)';
   const mapB = h('button', 'btn alt', L('🗺️ 地圖', '🗺️ Map')); mapB.style.marginLeft = '8px'; mapB.onclick = mapModal;
   const row = h('div', 'row'); row.style.alignItems = 'flex-start'; row.append(hud, mapB); w.append(row);

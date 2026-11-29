@@ -5,7 +5,7 @@
 // now and then a rare one shines (beat it and it joins you). Chests hide in hard places; home stones, once touched,
 // let you come back; and on the eight hardest-to-reach spots of the land wait the eight legendary beasts.
 import * as THREE from 'three';
-import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, solid, seeThrough, B, regionAt, REGIONS, ground } from './pw/world.js';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, solid, seeThrough, B, regionAt, REGIONS, ground, PARKOUR } from './pw/world.js';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
 import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js';
 import { foes } from './game.js';
@@ -35,7 +35,11 @@ export class Field {
     water.rotation.x = -Math.PI / 2; water.position.y = SEA + 0.82; this.g.add(water);
     // chests, home stones, the legends' shrines
     const chestG = new THREE.BoxGeometry(0.8, 0.6, 0.6), lidG = new THREE.BoxGeometry(0.84, 0.18, 0.64), wood = new THREE.MeshLambertMaterial({ color: 0x9a5a2a }), gold = new THREE.MeshLambertMaterial({ color: 0xffcc40, emissive: 0x402800 });
-    this.chests = W.chests.map((c) => { const o = new THREE.Group(), b = new THREE.Mesh(chestG, wood), l = new THREE.Mesh(lidG, gold); b.position.y = 0.3; l.position.y = 0.66; o.add(b, l); o.position.set(...c.pos); o.visible = false; this.g.add(o); return { id: c.id, pos: V(...c.pos), o }; });
+    this.chests = W.chests.map((c) => { const o = new THREE.Group(), b = new THREE.Mesh(chestG, wood), l = new THREE.Mesh(lidG, gold); b.position.y = 0.3; l.position.y = 0.66; o.add(b, l); o.position.set(...c.pos); o.visible = false; this.g.add(o); return { id: c.id, pos: V(...c.pos), o, climb: !!c.pk, hard: !!(PARKOUR.find((p) => p.id === c.id) || {}).boots }; });
+    // a climb's crown: a pillar of light over its chest, seen from far off (gone once the chest is opened)
+    const beamM = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    for (const c of this.chests) if (c.climb) { const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 40, 10, 1, true), beamM); bm.position.copy(c.pos).add(V(0, 20, 0)); this.g.add(bm); c.beam = bm; }
+    this.vents = W.vents.map((v) => ({ pos: V(...v.pos), top: v.top }));
     const stone = new THREE.MeshLambertMaterial({ color: 0xd8e8ff, emissive: 0x204060 });
     this.homes = W.homes.map((h) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 6), stone); o.position.set(h.pos[0], h.pos[1] + 0.8, h.pos[2]); this.g.add(o); return { id: h.id, pos: V(...h.pos), o, name: REGIONS[regionAt(h.pos[0], h.pos[2])] ? REGIONS[regionAt(h.pos[0], h.pos[2])].name : ['', ''] }; });
     this.legends = W.crystals.slice(0, 8).map((c, i) => ({ id: LEGENDS[i], pos: V(...c.pos), legend: true, tier: tierAt(c.pos[0], c.pos[2]) || 'temple' }));
@@ -86,19 +90,30 @@ export class Field {
     const P = this.P, swim = this.inWater(), sp = (swim ? 3.8 : input.held('run') ? 8.5 : 5.8) * dt, mx = input.move.x, mz = input.move.z, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw);
     const dx = (-mz * sin - mx * cos) * sp, dz = (-mz * cos + mx * sin) * sp, moving = Math.hypot(dx, dz) > 1e-4;
     if (moving) P.yaw = Math.atan2(dx, dz);
+    // standing on something: what the jump goes by
+    const footed = P.vy <= 0.01 && this.blocked(P.x, P.y - 0.08, P.z);
+    if (footed) P.ground = true;
     for (const [ax, az] of [[dx, 0], [0, dz]]) {
       if (!ax && !az) continue;
       if (!this.blocked(P.x + ax, P.y, P.z + az)) { P.x += ax; P.z += az; continue; }
-      // a step of one block is walked up (and climbed out of the water)
-      if ((P.ground || swim) && !this.blocked(P.x + ax, P.y + 1.01, P.z + az) && !this.blocked(P.x, P.y + 1.01, P.z)) { P.y += 1.01; P.x += ax; P.z += az; }
+      // a step of one block is walked up
+      if ((P.ground || swim) && !this.blocked(P.x + ax, P.y + 1.01, P.z + az) && !this.blocked(P.x, P.y + 1.01, P.z)) { P.y += 1.01; P.x += ax; P.z += az; continue; }
+      // swimming into a bank up to three blocks high: climbed out onto it
+      if (swim) {
+        const k = 4 / Math.max(1e-6, Math.hypot(ax, az)) * 0.35, tx = P.x + ax * k, tz = P.z + az * k, top = ground(tx, tz);
+        if (top - P.y <= 3.6 && top > P.y && !this.blocked(tx, top, tz) && !fluid(get(Math.floor(tx), top - 1, Math.floor(tz)))) { P.x = tx; P.z = tz; P.y = top; P.vy = 0; P.ground = true; break; }
+      }
     }
     if (swim) {   // afloat: no falling, a gentle bob at the surface; a jump climbs out
-      P.vy = 0; const surf = SEA + 0.15; if (P.y < surf) P.y = Math.min(surf, P.y + dt * 3); if (input.pressed('jump')) { P.vy = 8; P.ground = false; }
+      P.vy = 0; const surf = SEA + 0.15; if (P.y < surf) P.y = Math.min(surf, P.y + dt * 3); if (input.pressed('jump')) { P.vy = 11; P.ground = false; }
     }
-    P.coyote = P.ground ? 0.12 : (P.coyote || 0) - dt; P.jumpBuf = input.pressed('jump') ? 0.15 : (P.jumpBuf || 0) - dt;
-    if (!swim && P.coyote > 0 && P.jumpBuf > 0 && P.vy <= 0.5) { P.vy = 10; P.ground = false; P.coyote = 0; P.jumpBuf = 0; }
+    P.coyote = P.ground || footed ? 0.18 : (P.coyote || 0) - dt; P.jumpBuf = input.pressed('jump') ? 0.25 : (P.jumpBuf || 0) - dt;
+    // a jump: two blocks; with run held, a high jump of three
+    if (!swim && P.coyote > 0 && P.jumpBuf > 0 && P.vy <= 0.5) { P.vy = input.held('run') ? 12.8 : 10.6; P.ground = false; P.coyote = 0; P.jumpBuf = 0; }
+    // an updraught carries you up
+    for (const v of this.vents) if (Math.abs(P.x - v.pos.x) < 1.4 && Math.abs(P.z - v.pos.z) < 1.4 && P.y >= v.pos.y - 0.6 && P.y < v.top) { P.vy = Math.max(P.vy, 15); P.ground = false; }
     if (!swim || P.vy > 0) {
-      P.vy -= 24 * dt; const ny = P.y + P.vy * dt;
+      P.vy -= 26 * dt; const ny = P.y + P.vy * dt;
       if (this.blocked(P.x, ny, P.z)) { if (P.vy < 0) { P.y = Math.floor(ny) + 1; P.ground = true; } P.vy = 0; } else { P.y = ny; P.ground = false; }
     } else P.ground = false;
     const here = get(Math.floor(P.x), Math.floor(P.y + 0.2), Math.floor(P.z));
@@ -125,7 +140,8 @@ export class Field {
       if (x < 2 || z < 2 || x > WX - 3 || z > WZ - 3) continue;
       const tier = tierAt(x, z); if (!tier) continue;
       const y = ground(x, z), under = get(Math.floor(x), y - 1, Math.floor(z)); if (fluid(under) || y <= SEA) continue;
-      const Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), rare = Math.random() < 0.03 * (1 + luck);
+      // rarer things live higher up
+      const Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), rare = Math.random() < 0.03 * (1 + luck) * (y > 26 ? 3 : y > 18 ? 1.8 : 1);
       let lineup, id, stage = 9;
       if (rare) {   // a rare one: rarer than its land's kind, alone and shining
         const ra = RARITIES[Math.min(4, Math.max(2, Math.floor(ti / 2) + 2 + (Math.random() < 0.2 ? 1 : 0)))], pool = MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : MONSTERS.filter((m) => m.ra === ra));
@@ -162,7 +178,7 @@ export class Field {
       if (this.cool <= 0 && d < 1.3) { this.cool = 2; cb.meet(w); return; }
     }
     // chests near by show (and open when touched); home stones and the legends
-    for (const c of this.chests) { const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); c.o.visible = d < 70 && !cb.opened(c.id); if (c.o.visible) { c.o.children[1].position.y = 0.66 + Math.sin(t * 3) * 0.03; if (d < 1.3 && Math.abs(c.pos.y - P.y) < 2) cb.chest(c); } }
+    for (const c of this.chests) { const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); c.o.visible = d < 70 && !cb.opened(c.id); if (c.beam) c.beam.visible = !cb.opened(c.id) && d < 260; if (c.o.visible) { c.o.children[1].position.y = 0.66 + Math.sin(t * 3) * 0.03; if (d < 1.3 && Math.abs(c.pos.y - P.y) < 2) cb.chest(c); } }
     for (const h of this.homes) { h.o.rotation.y += dt; if (Math.hypot(h.pos.x - P.x, h.pos.z - P.z) < 1.6 && Math.abs(h.pos.y - P.y) < 2.5) cb.home(h); }
     for (const L of this.legends) { L.o.visible = !cb.beaten(L.id); L.ring.visible = L.o.visible; L.o.position.y = L.pos.y + Math.sin(t * 2) * 0.12; if (L.o.visible && this.cool <= 0 && L.pos.distanceTo(me) < 2.2) { this.cool = 2.5; cb.legend(L); return; } }
   }
