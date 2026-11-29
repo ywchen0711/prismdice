@@ -1,4 +1,4 @@
-// A fight in real time on the land's island: five against five, each moving and striking by its tactics (whom to go
+// A fight in real time on the land's island: six against six (or more), each moving and striking by its tactics (whom to go
 // for, where to stand, when to use its arts, when to fall back). Shooters (water, bolt, ice, light) strike from afar,
 // the rest close in. Every monster has two arts of its element. Arts leave marks - wet, burning, chilled, a holy mark,
 // a curse - and the next element to land on a mark sets off a reaction (wet + bolt shocks, wet + ice freezes, wet +
@@ -11,9 +11,9 @@
 // The clock runs in fixed steps from a seed, so the same two teams and the same seed always fight the same fight:
 // two players in a duel each watch it on their own screen and agree on who won.
 import * as THREE from 'three';
-import { MON, ELEMENTS, vsElem, SKILLS, teamSynergy, synVal, COMBOS } from './data.js?v=24';
-import { stats } from './game.js?v=24';
-import { aiOf, defaultAI, RANGED } from './ai.js?v=24';
+import { MON, ELEMENTS, vsElem, SKILLS, teamSynergy, synVal, COMBOS } from './data.js?v=25';
+import { stats } from './game.js?v=25';
+import { aiOf, defaultAI, RANGED } from './ai.js?v=25';
 import { L } from './i18n.js';
 import { sfx } from './audio.js';
 
@@ -73,7 +73,8 @@ export async function fight(st, team, foes, ui, opt = {}) {
   st.clearMons();
   // the start: each side in its own half, shooters further back
   const show = (u) => { u.dp.set(u.pos.x * flip, 0, u.pos.z); };
-  const place = (u, n) => { u.pos = V((u.side ? 1 : -1) * (u.ranged ? 6.6 : 4.4), (u.i - (n - 1) / 2) * 2.0); show(u); u.vside = (u.side === 1) !== !!opt.mirror ? 1 : 0; u.o = st.addMon(u.m.id, u.dp.x, u.dp.z, { side: u.vside, big: u.m.boss ? 1.2 : 1 }); };
+  // (a bigger side stands closer together, so it still fits the island)
+  const place = (u, n) => { u.pos = V((u.side ? 1 : -1) * (u.ranged ? 6.6 : 4.4), (u.i - (n - 1) / 2) * Math.min(2.0, (BOUND.z * 2 - 0.6) / Math.max(1, n - 1))); show(u); u.vside = (u.side === 1) !== !!opt.mirror ? 1 : 0; u.o = st.addMon(u.m.id, u.dp.x, u.dp.z, { side: u.vside, big: u.m.boss ? 1.2 : 1 }); };
   A.forEach((u) => place(u, A.length)); F.forEach((u) => place(u, F.length));
   // the camera: twice as far back as it used to be, and further still if that is what it takes for the whole field
   // (both ends and the near and far edges) to fit on this screen

@@ -4,15 +4,15 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=24';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=24';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=24';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=24';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=25';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=25';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=25';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=25';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=24';
-import { fight, REACT, MARK_ICON } from './battle.js?v=24';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=24';
+import { Stage, Die } from './stage.js?v=25';
+import { fight, REACT, MARK_ICON } from './battle.js?v=25';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=25';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -267,10 +267,10 @@ function helpModal() {
       <tr><td>${L('奔跑／三格高跳', 'Run / high jump')}</td><td>${L('按住 Shift', 'hold Shift')}</td><td>${L('點 » 開關', 'tap » on/off')}</td></tr>
       <tr><td>${L('潛水（在水裡）', 'Dive (in water)')}</td><td>${L('按住 C', 'hold C')}</td><td>${L('按住 ⤓', 'hold ⤓')}</td></tr>
       <tr><td>${L('轉視角／縮放', 'Look / zoom')}</td><td>${L('拖曳滑鼠／滾輪', 'drag / wheel')}</td><td>${L('拖曳／雙指', 'drag / pinch')}</td></tr></table>`)
-    + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，五隻一隊自動戰鬥，打贏得金幣與經驗。野生怪物和你的怪物規則完全一樣，只是等級依地區而定。', 'Touch wild monsters to fight; five on a side fight by themselves; wins pay coins and experience. Wild monsters follow exactly your rules; only their levels depend on where they live.')}</li>
+    + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，六隻一隊自動戰鬥（野生怪物常常有七、八隻），打贏得金幣與經驗。野生怪物和你的怪物規則完全一樣，只是等級依地區而定。', 'Touch wild monsters to fight; six on a side fight by themselves (wild packs are often seven or eight); wins pay coins and experience. Wild monsters follow exactly your rules; only their levels depend on where they live.')}</li>
       <li>${L('金幣可以在「骰子」擲出新怪物（越貴越稀有，重複會升星），或在「商店」直接買。', 'Spend coins on dice (dearer dice roll rarer; duplicates gain stars) or buy in the shop.')}</li>
       <li>${L('離爐心村越遠、越高、越深，怪物越強、獎勵越多。村莊裡沒有怪物。', 'The farther from Hearthvale, the higher and the deeper, the stronger the monsters and the richer the rewards. Villages have none.')}</li>
-      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。🔗 腳下有旋轉藍色三弧圈的是「羈絆隊」：同屬性四隻或組合技搭配，比較難打。💊 商店的藥品店賣藥水（幸運、金幣、經驗、力量、護盾）、援軍號角（十分鐘內六隻上場）、鳳凰羽毛（戰鬥中復活一次）和升級糖果，放進背包 🎒 使用；背包格數可以擴充。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. 🔗 A turning blue ring of three arcs marks a bonded pack: four of an element or a combo, harder to beat. 💊 The medicine shop sells potions (luck, coins, learning, power, guard), the Rally Horn (six monsters fight for ten minutes), the Phoenix Feather (one rise from a fall in a fight) and Level Candy; they go in the bag 🎒, which can be made bigger. Eight legends wait in the hardest places.')}</li>
+      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。🔗 腳下有旋轉藍色三弧圈的是「羈絆隊」：同屬性四隻或組合技搭配，比較難打。💊 商店的藥品店賣藥水（幸運、金幣、經驗、力量、護盾）、援軍號角（十分鐘內七隻上場）、鳳凰羽毛（戰鬥中復活一次）和升級糖果，放進背包 🎒 使用；背包格數可以擴充。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. 🔗 A turning blue ring of three arcs marks a bonded pack: four of an element or a combo, harder to beat. 💊 The medicine shop sells potions (luck, coins, learning, power, guard), the Rally Horn (seven monsters fight for ten minutes), the Phoenix Feather (one rise from a fall in a fight) and Level Candy; they go in the bag 🎒, which can be made bigger. Eight legends wait in the hardest places.')}</li>
       <li>${L('每塊歸家石旁有一座🌀傳送門，走進去就能傳送到其他去過的地區（也可以從地圖點歸家石傳送）；戰敗會回到最後碰過的歸家石。', 'Beside every home stone stands a 🌀 portal: step in to travel to any region you have reached (or tap a home stone on the map); beaten, you wake at the last one.')}</li></ul>`)
     + sec(L('可以探索的地方', 'Places to explore'), `<ul><li>${L('金色光柱：攀爬難關，登頂寶箱有大獎。', 'Golden beams: climbs with big prizes at the top.')}</li>`
       + PLACES.map((p) => `<li>${p.icon} <b>${regionName(p.id) || p.id}</b>：${L(p.how[0], p.how[1])}${S.visited && S.visited[p.id] ? ' ✓' : ''}</li>`).join('') + `<li>${L('第一次發現秘境會得到獎勵。', 'Finding a hidden place the first time brings a reward.')}</li></ul>`)
@@ -471,7 +471,7 @@ function shopTab(w) {
 
 // ---------------------------------------------------------------- the tamer's monsters
 function teamTab(w) {
-  w.append(h('h2', '', L('我的怪物', 'My Monsters')), h('div', 'small', L('點怪物看詳情；可設為出戰（最多五隻）、花金幣訓練升級，或賣掉。金色特性放在隊伍裡就有效。', 'Tap one for details: put it in the team (up to five), train it with coins, or sell it. Gold traits work while in the team.')));
+  w.append(h('h2', '', L('我的怪物', 'My Monsters')), h('div', 'small', L('點怪物看詳情；可設為出戰（最多六隻）、花金幣訓練升級，或賣掉。金色特性放在隊伍裡就有效。', 'Tap one for details: put it in the team (up to six), train it with coins, or sell it. Gold traits work while in the team.')));
   w.append(synPanel(S.team.map(byUid).filter(Boolean).map((m) => m.id)));
   const tb = ['luck', 'money', 'study', 'treasure'].map((k) => [k, Math.round(teamBonus(k) * 100)]).filter(([, v]) => v);
   w.append(h('div', '', `<span style="color:var(--gold)">${L('隊伍加成', 'Team bonus')}：</span>${tb.length ? tb.map(([k, v]) => `${TRAITS[k].name} +${v}%`).join('　') : L('（無，帶幸運、招財、勤學、尋寶特性的怪物出戰就有）', '(none: bring monsters with Lucky, Wealth, Studious or Treasure Nose)')}`));
@@ -556,7 +556,7 @@ function start() { tab = S.mons.length ? 'world' : 'shop'; home(); render(); if 
 // the first friend, chosen from three (fire, water, grass), at level three
 function starter() {
   const box = h('div', ''), g = h('div', 'grid'); g.style.gridTemplateColumns = 'repeat(3, minmax(120px, 1fr))';
-  box.append(h('h2', '', L('選擇你的第一隻夥伴', 'Choose your first friend')), h('div', 'small', L('火剋草、草剋水、水剋火。之後再到商店多買幾隻，組成五隻的隊伍。', 'Fire beats grass, grass beats water, water beats fire. Then buy more in the shop for a team of five.')), h('div', '', '<br>'));
+  box.append(h('h2', '', L('選擇你的第一隻夥伴', 'Choose your first friend')), h('div', 'small', L('火剋草、草剋水、水剋火。之後再到商店多買幾隻，組成六隻的隊伍。', 'Fire beats grass, grass beats water, water beats fire. Then buy more in the shop for a team of six.')), h('div', '', '<br>'));
   for (const id of ['flicktail', 'droplet', 'sproutling']) { const c = card(MON[id], null); c.onclick = () => { gain(id, 3); save(); sfx('chest'); m.remove(); home(); render(); toast(L(`${MON[id].name} 成為你的夥伴！再到商店買幾隻吧。`, `${MON[id].name} joins you! Buy a few more in the shop.`)); }; g.append(c); }
   box.append(g); const m = modal(box); m.onclick = null;
 }

@@ -1,8 +1,8 @@
-// The medicine shop and the tamer's bag: potions that last a while (luck, coins, learning, strength, a guard, a sixth
+// The medicine shop and the tamer's bag: potions that last a while (luck, coins, learning, strength, a guard, a seventh
 // monster in fights), a feather that raises a fallen monster once in a fight, and candy for a level. The bag holds a
 // few kinds of thing (slots, more for coins), each up to a stack.
-import { S, save, buffV, power } from './game.js?v=24';
-import { MON, RARITY } from './data.js?v=24';
+import { S, save, buffV, power } from './game.js?v=25';
+import { MON, RARITY } from './data.js?v=25';
 
 const T = (zh, en) => [zh, en];
 // buff: what the potion raises while it lasts (game.js buffV), v how much, min how many minutes
@@ -12,7 +12,7 @@ export const ITEMS = {
   study: { icon: '📘', name: T('學習藥水', 'Study Potion'), price: 500, buff: 'study', v: 0.5, min: 10, desc: T('10 分鐘內戰鬥經驗 +50%。', 'Experience from fights +50% for 10 minutes.') },
   power: { icon: '💪', name: T('力量藥水', 'Power Potion'), price: 800, buff: 'atk', v: 0.2, min: 8, desc: T('8 分鐘內，戰鬥中你的怪物攻擊力 +20%。', 'Your monsters hit 20% harder in fights for 8 minutes.') },
   guard: { icon: '🛡️', name: T('守護藥水', 'Guard Potion'), price: 800, buff: 'shield', v: 0.25, min: 8, desc: T('8 分鐘內，每場戰鬥開始時你的怪物都有護盾（生命的 25%）。', 'For 8 minutes your monsters start every fight with a shield of 25% of their health.') },
-  horn: { icon: '📯', name: T('援軍號角', 'Rally Horn'), price: 1800, buff: 'six', v: 1, min: 10, desc: T('10 分鐘內每場戰鬥可以上場六隻怪物：隊伍外最強的一隻會來助陣。', 'For 10 minutes six monsters fight: the strongest one outside the team joins in.') },
+  horn: { icon: '📯', name: T('援軍號角', 'Rally Horn'), price: 1800, buff: 'six', v: 1, min: 10, desc: T('10 分鐘內每場戰鬥可以上場七隻怪物：隊伍外最強的一隻會來助陣。', 'For 10 minutes seven monsters fight: the strongest one outside the team joins in.') },
   phoenix: { icon: '🪶', name: T('鳳凰羽毛', 'Phoenix Feather'), price: 1500, desc: T('帶在身上就有效：戰鬥中第一隻倒下的怪物會帶著一半生命復活（用掉一根）。對戰玩家時不能用。', 'Works from the bag: in a fight, the first of your monsters to fall rises again with half its health (uses one). Not in duels.') },
   candy: { icon: '🍬', name: T('升級糖果', 'Level Candy'), price: 2500, desc: T('讓一隻怪物立刻升一級（到稀有度的等級上限為止）。', 'One monster goes up a level at once (up to its rarity\'s cap).') },
 };
@@ -57,7 +57,7 @@ export function useItem(id, m) {
 }
 // the potions running now, for the top bar
 export const running = () => ITEM_IDS.filter((id) => ITEMS[id].buff && buffLeft(ITEMS[id].buff) > 0).map((id) => ({ id, left: buffLeft(ITEMS[id].buff) }));
-// for a fight against the wild: the sixth monster, the strength and guard, and the feather (used up only if it rises)
+// for a fight against the wild: the seventh monster, the strength and guard, and the feather (used up only if it rises)
 export function fightKit(team) {
   const out = { team, items: { atk: buffV('atk'), shield: buffV('shield') }, revive: null, extra: null };
   if (buffV('six')) {

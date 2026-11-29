@@ -1,7 +1,7 @@
 // The tamer's state and the rules that change it: coins, the monsters owned (each with its level, experience and
-// stars), the team of five, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
+// stars), the team of six, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
 // training, selling, the rewards of a fight. Saved in the browser.
-import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS } from './data.js?v=24';
+import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS } from './data.js?v=25';
 
 const KEY = 'prismdice-save-v1';
 export const S = { earned: 0, visited: { meadow: 1 }, pos: null, coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
@@ -13,7 +13,9 @@ export const hasSave = () => { try { return !!localStorage.getItem(KEY); } catch
 export function reset() { try { localStorage.removeItem(KEY); } catch (e) { /* */ } location.reload(); }
 
 // ---------------------------------------------------------------- a monster's numbers
-export const TEAM = 5;   // (monsters on a side)
+export const TEAM = 6;   // (monsters on a side)
+// how many come at you in the wild: six, often seven, now and then eight
+export const packSize = () => { const r = Math.random(); return TEAM + (r < 0.4 ? 1 : 0) + (r < 0.12 ? 1 : 0); };
 export const xpNeed = (lv) => Math.round(18 * Math.pow(lv, 1.55));
 export function stats(m) {
   const B = MON[m.id], k = (1 + 0.12 * (m.lv - 1)) * (1 + 0.12 * (m.star || 0));
@@ -91,13 +93,13 @@ export function toggleTeam(m) {
 }
 
 // ---------------------------------------------------------------- fights
-// the foes of a land's stage: five monsters just like the tamer's (same numbers, same arts, same traits), their levels
+// the foes of a land's stage: six or more monsters just like the tamer's (same numbers, same arts, same traits), their levels
 // set by the land; a pack keeps to one or two of the land's elements, so it has team bonuses of its own (the tenth
 // stage: its master, one rank rarer, in the middle)
 export function foes(zone, stage) {
   const Z = ZONES[zone], lv = Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * ((stage - 1) / (STAGES - 1))), out = [];
   const main = pick(Z.els), second = pick(Z.els), pool = (ra, el) => MONSTERS.filter((m) => m.ra === ra && m.el === el);
-  const n = zone === 'meadow' ? (stage === 1 ? 1 : stage <= 3 ? 2 : stage <= 5 ? 3 : stage <= 7 ? 4 : 5) : TEAM;   // (the first fights gentler)
+  const n = zone === 'meadow' ? (stage === 1 ? 1 : stage <= 3 ? 2 : stage <= 4 ? 3 : stage <= 5 ? 4 : stage <= 7 ? 5 : 6) : packSize();   // (the first fights gentler)
   for (let i = 0; i < n; i++) {
     const boss = stage === STAGES && i === 2;
     let ra; if (boss) ra = Z.boss; else { let r = Math.random() * 100; ra = 'N'; for (let k = 0; k < 5; k++) { r -= Z.ra[k]; if (r < 0) { ra = RARITIES[k]; break; } } }
@@ -113,6 +115,8 @@ export function bondFoes(zone, stage) {
   let els, kind;
   if (Math.random() < 0.5) { const e = pick(Z.els); els = [e, e, e, e, pick(Z.els)]; kind = e; }
   else { const cs = Object.entries(COMBOS).filter(([, c]) => c.els.some((e) => Z.els.includes(e))), [k, c] = pick(cs.length ? cs : Object.entries(COMBOS)); els = [c.els[0], c.els[0], c.els[1], c.els[1], pick(c.els)]; kind = k; }
+  // (a bigger pack: more of the same kinds)
+  for (let n = packSize(); els.length < n;) els.push(els[els.length % 4]);
   const out = els.map((el, i) => {
     let r = Math.random() * 100, ra = 'N'; for (let k = 0; k < 5; k++) { r -= Z.ra[k]; if (r < 0) { ra = RARITIES[k]; break; } }
     const p = MONSTERS.filter((m) => m.ra === ra && m.el === el), m = pick(p.length ? p : MONSTERS.filter((x) => x.el === el));

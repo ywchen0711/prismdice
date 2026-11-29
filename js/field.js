@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY } from './pw/world.js';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=24';
-import { foes, bondFoes } from './game.js?v=24';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=25';
+import { foes, bondFoes } from './game.js?v=25';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
@@ -216,7 +216,7 @@ export class Field {
       const bond = !rare && !boss && fromStart > 40 && Math.random() < 0.1;
       let lineup, id, stage = 9;
       // a pack of the land's kind with a leader in the middle
-      const led = (lid, lv, up) => { const f = foes(tier, 9); while (f.length < 5) f.push({ ...f[0], uid: -1 - f.length }); f.forEach((q) => { q.lv += up; q.boss = false; }); f[2] = { uid: -3, id: lid, lv, star: boss ? 1 : 0, boss: true }; return f; };
+      const led = (lid, lv, up) => { const f = foes(tier, 9); while (f.length < 6) f.push({ ...f[0], uid: -1 - f.length }); f.forEach((q) => { q.lv += up; q.boss = false; }); f[2] = { uid: -3, id: lid, lv, star: boss ? 1 : 0, boss: true }; return f; };
       if (rare) {   // a rare one: rarer than its land's kind, shining, with an escort
         const ra = RARITIES[Math.min(4, Math.max(2, Math.floor(ti / 2) + 2 + (Math.random() < 0.2 ? 1 : 0)))], pool = MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : MONSTERS.filter((m) => m.ra === ra));
         id = pick[Math.floor(Math.random() * pick.length)].id; lineup = led(id, Z.lv[1] + 2, 0);
