@@ -4,9 +4,11 @@
 import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity } from './data.js';
 
 const KEY = 'prismdice-save-v1';
-export const S = { coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
+export const S = { earned: 0, visited: { meadow: 1 }, pos: null, coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
 export function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.mons) Object.assign(S, v); return !!(v && v.mons); } catch (e) { return false; } }
-export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
+export const hooks = { saved: null };   // (told after each save: the cloud copy follows)
+export const SAVE_KEY = KEY;
+export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } if (hooks.saved) hooks.saved(); }
 export const hasSave = () => { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } };
 export function reset() { try { localStorage.removeItem(KEY); } catch (e) { /* */ } location.reload(); }
 
@@ -36,6 +38,15 @@ export function gain(id, lv = 1) {
   return { kind: 'new', mon: m };
 }
 
+// a monster that comes with its own level and stars (traded): as a new one, or raising the stars of the one already owned
+export function gainExact(mon) {
+  const r = gain(mon.id, Math.max(1, mon.lv | 0));
+  if (r.kind === 'new') { r.mon.star = Math.min(RARITY[MON[mon.id].ra].stars, mon.star | 0); }
+  else if (r.mon) r.mon.lv = Math.max(r.mon.lv, Math.min(RARITY[MON[mon.id].ra].cap, mon.lv | 0));
+  save(); return r;
+}
+// a monster given away (listed on the market): out of the box and the team
+export function remove(m) { S.mons = S.mons.filter((x) => x !== m); S.team = S.team.filter((u) => u !== m.uid); if (!S.team.length && S.mons.length) S.team.push(S.mons[0].uid); save(); }
 // ---------------------------------------------------------------- dice
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export function rollRarity(odds) { let r = Math.random() * 100; for (let i = 0; i < 5; i++) { r -= odds[i]; if (r < 0) return RARITIES[i]; } return RARITIES[odds.findLastIndex((x) => x > 0)]; }
@@ -88,7 +99,7 @@ export function reward(zone, stage, won, team) {
   for (const f of team.foesSeen || []) S.seen[f] = 1;
   if (!won) { save(); return out; }
   out.coins = Math.round(Z.pay * (1 + (stage - 1) * 0.12) * (stage === STAGES ? 3 : 1) * (0.9 + Math.random() * 0.2));
-  S.coins += out.coins; S.wins++;
+  S.coins += out.coins; S.wins++; S.earned = (S.earned || 0) + out.coins;
   const xp = Math.round(12 * Math.pow(Z.lv[1], 1.25) * (stage === STAGES ? 2 : 1));
   for (const u of S.team) { const m = byUid(u); if (!m) continue; const cap = RARITY[MON[m.id].ra].cap; m.xp += xp; let up = 0; while (m.lv < cap && m.xp >= xpNeed(m.lv)) { m.xp -= xpNeed(m.lv); m.lv++; up++; } if (m.lv >= cap) m.xp = 0; if (up) out.ups.push([m, up]); }
   const cur = S.stage[zone] || 1;

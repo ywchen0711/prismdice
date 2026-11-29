@@ -15,3 +15,12 @@ A cute monster-collecting game in Traditional Chinese and English, built on the 
 ## iPad
 
 Tap to play; the layout works upright and sideways. Add it to the home screen for a full-screen app.
+
+## The open land, the leaderboard and the market
+
+- **Explore.** All eight lands are one island of blocks. Tap the ground (or use WASD / arrows) to walk; wild monsters wander each land and a fight starts when you meet them; each land's guardian waits on its shrine. Nothing is locked, but a land far beyond your team warns you. Lands you have visited can be travelled to from the map. Auto walks you to the next wild group after each win.
+- **Leaderboard.** Team power, monsters collected and coins earned, for everyone who plays on ywchen0711.github.io (the lobby's account; a guest is an anonymous account, and the name is the lobby's).
+- **Market.** List a monster for coins or for a monster you want; another player takes it and the coins or the monster come to you the next time you play. Taking a listing happens in one step on the server, so two players can never both get it.
+- **Cloud save.** The game is saved to the lobby's account too, so it continues on any device.
+
+The leaderboard and the market need `supabase/prismdice.sql` run once in the Supabase project of the lobby.

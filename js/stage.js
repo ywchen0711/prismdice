@@ -24,7 +24,10 @@ export class Stage {
   }
   resize() { const w = innerWidth, h = innerHeight; this.R.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); }
   // ---------------------------------------------------------------- the land
+  // the open land or one land's fighting island: one shown at a time
+  show(world) { this.land.visible = !world; if (this.worldG) this.worldG.visible = world; if (world) { const Z = ZONES[this.worldZone || 'meadow']; this.scene.background = new THREE.Color(Z.sky); this.scene.fog = new THREE.Fog(Z.sky, 26, 60); this.zid = null; } }
   setLand(zid) {
+    this.land.visible = true; if (this.worldG) this.worldG.visible = false;
     if (this.zid === zid) return; this.zid = zid;
     const Z = ZONES[zid], G = this.land; for (const o of [...G.children]) G.remove(o);
     this.scene.background = new THREE.Color(Z.sky); this.scene.fog = new THREE.Fog(Z.sky, 18, 46);
@@ -120,13 +123,14 @@ export class Stage {
     for (const w of [...this.tw]) { w.t += dt; const k = Math.min(1, w.t / w.dur); w.fn(k); if (k >= 1) { this.tw.splice(this.tw.indexOf(w), 1); w.res(); } }
     for (const o of this.land.children) if (o.userData.drift) o.rotation.y += dt * 0.02;
     if (this.die) this.die.tick(dt);
+    if (this.onTick) this.onTick(dt);
   }
 }
 
 // ---------------------------------------------------------------- the lands' things, of blocks
 const L = (c, o) => new THREE.MeshLambertMaterial({ color: c, ...o });
 function blk(g, w, h, d, x, y, z, m) { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y + h / 2, z); b.castShadow = true; b.receiveShadow = true; g.add(b); return b; }
-const DECO = {
+export const DECO = {
   tree: (r) => { const g = new THREE.Group(), h = 1.2 + r() * 1.2; blk(g, 0.4, h, 0.4, 0, 0, 0, L(0x8a5a34)); const c = [0x4ab04a, 0x5ac85a, 0x3a9a44][Math.floor(r() * 3)]; blk(g, 1.6, 1.2, 1.6, 0, h, 0, L(c)); blk(g, 1.0, 0.7, 1.0, 0, h + 1.2, 0, L(c)); return g; },
   mushroom: (r) => { const g = new THREE.Group(), h = 1 + r() * 1.6; blk(g, 0.45, h, 0.45, 0, 0, 0, L(0xf0e6d0)); const c = [0xe04a4a, 0xa060e0, 0xf0a030][Math.floor(r() * 3)]; blk(g, 1.8, 0.5, 1.8, 0, h, 0, L(c)); blk(g, 1.2, 0.35, 1.2, 0, h + 0.5, 0, L(c)); for (let i = 0; i < 3; i++) blk(g, 0.22, 0.06, 0.22, (r() - 0.5) * 1.2, h + 0.5, (r() - 0.5) * 1.2, L(0xffffff)); return g; },
   coral: (r) => { const g = new THREE.Group(), c = [0xff7a9a, 0xff9a5a, 0xc87aff, 0x5ad0d0][Math.floor(r() * 4)]; for (let i = 0; i < 4; i++) blk(g, 0.22, 0.4 + r() * 1.2, 0.22, (r() - 0.5) * 0.8, 0, (r() - 0.5) * 0.8, L(c)); if (r() < 0.4) { blk(g, 0.15, 2.4, 0.15, 0.6, 0, 0.5, L(0x9a6a3a)); blk(g, 1.4, 0.1, 0.4, 0.6, 2.4, 0.5, L(0x4ab04a)); } return g; },
