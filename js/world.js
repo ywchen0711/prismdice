@@ -21,7 +21,13 @@ export class World {
   constructor(st, DECO, artFn) {
     this.st = st; this.art = artFn; this.g = new THREE.Group(); st.scene.add(this.g); this.blocked = new Set(); this.wild = []; this.team = []; this.trail = [];
     this.build(DECO); this.target = null; this.keys = {}; this.paused = true; this.g.visible = false; this.cool = 0;
-    addEventListener('keydown', (e) => { this.keys[e.key.toLowerCase()] = true; }); addEventListener('keyup', (e) => { this.keys[e.key.toLowerCase()] = false; });
+    // keys by where they are on the keyboard (a Chinese input method or Shift changes what e.key says, and a key let go
+    // while that differs would stay held); everything let go whenever the page loses the keyboard
+    const KEYMAP = { KeyW: 'w', KeyA: 'a', KeyS: 's', KeyD: 'd', ArrowUp: 'arrowup', ArrowDown: 'arrowdown', ArrowLeft: 'arrowleft', ArrowRight: 'arrowright' };
+    addEventListener('keydown', (e) => { const k = KEYMAP[e.code]; if (k && !(e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName))) this.keys[k] = true; });
+    addEventListener('keyup', (e) => { const k = KEYMAP[e.code]; if (k) this.keys[k] = false; });
+    this.release = () => { this.keys = {}; };
+    addEventListener('blur', this.release); document.addEventListener('visibilitychange', this.release); addEventListener('contextmenu', this.release);
   }
   key(x, z) { return Math.floor(x - OX) + ',' + Math.floor(z - OZ); }
   free(x, z) { return x > OX + 0.6 && x < OX + WW - 0.6 && z > OZ + 0.6 && z < OZ + WD - 0.6 && !this.blocked.has(this.key(x, z)); }
@@ -87,21 +93,23 @@ export class World {
   }
   warp(z) { this.pos = centre(z).add(V(0, 0, 4.5)); this.trail = this.trail.map(() => this.pos.clone()); this.target = null; this.cool = 1.5; }
   tap(ev) {   // where on the ground the finger (or mouse) touched
+    this.release();
     const r = this.st.R.domElement.getBoundingClientRect(), ndc = new THREE.Vector2(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
     const ray = new THREE.Raycaster(); ray.setFromCamera(ndc, this.st.cam); const p = new THREE.Vector3(); if (ray.ray.intersectPlane(new THREE.Plane(V(0, 1, 0), 0), p)) { this.target = p; this.st.burst(p.clone().add(V(0, -0.7, 0)), 'light', { n: 6 }); }
   }
   // each frame while the land is shown: walk, follow, wander, and meet
   update(dt, onMeet, onZone) {
-    if (this.paused) return;
+    if (this.paused) { this.keys = {}; return; }
     const t = this.st.t, sp = 4.6;
     let dir = V((this.keys['d'] || this.keys['arrowright'] ? 1 : 0) - (this.keys['a'] || this.keys['arrowleft'] ? 1 : 0), 0, (this.keys['s'] || this.keys['arrowdown'] ? 1 : 0) - (this.keys['w'] || this.keys['arrowup'] ? 1 : 0));
-    if (dir.lengthSq()) this.target = null; else if (this.target) { dir = this.target.clone().sub(this.pos).setY(0); if (dir.length() < 0.15) { this.target = null; dir.set(0, 0, 0); } }
+    const keyed = dir.lengthSq() > 0;
+    if (keyed) this.target = null; else if (this.target) { dir = this.target.clone().sub(this.pos).setY(0); if (dir.length() < 0.15) { this.target = null; dir.set(0, 0, 0); } }
     let moving = false;
     // around what stands in the way: the straight line first, then turning a little more each way until a step is free
     if (dir.lengthSq()) { dir.normalize().multiplyScalar(sp * dt);
       for (const ang of [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8]) { const c = Math.cos(ang + (this.turn || 0)), s2 = Math.sin(ang + (this.turn || 0)), dx = dir.x * c - dir.z * s2, dz = dir.x * s2 + dir.z * c;
         if (this.free(this.pos.x + dx * 4, this.pos.z + dz * 4) || this.free(this.pos.x + dx, this.pos.z + dz)) { if (this.free(this.pos.x + dx, this.pos.z + dz)) { this.pos.x += dx; this.pos.z += dz; moving = true; this.turn = ang ? (this.turn || 0) * 0.9 + ang * 0.1 : (this.turn || 0) * 0.8; break; } } }
-      if (!moving && !this.keys.w) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 1.2) { this.target = null; this.stuck = 0; } } else this.stuck = 0; }
+      if (!moving && !keyed) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 1.2) { this.target = null; this.stuck = 0; } } else this.stuck = 0; }
     if (moving) { this.trail.unshift(this.pos.clone()); this.trail.length = 40; }
     this.team.forEach((m, i) => { const p = this.trail[Math.min(39, i * 9)]; m.o.position.set(p.x, moving ? Math.abs(Math.sin(t * 12 + i)) * 0.18 : Math.max(0, Math.sin(t * 3 + i)) * 0.05, p.z); });
     // the camera behind and above the leader

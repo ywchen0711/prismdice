@@ -6,8 +6,8 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art } from './data.js';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { World, zoneOf, centre } from './world.js';
-import * as NET from './online.js';
+import { World, zoneOf, centre } from './world.js?v=3';
+import * as NET from './online.js?v=3';
 import { Stage, Die, DECO } from './stage.js';
 import { fight, ARTS } from './battle.js';
 
