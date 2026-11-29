@@ -79,6 +79,19 @@ function enterRegion(r) {
   toast(`${first ? L('發現：', 'Found: ') : ''}${regionName(r)}${tier ? '' : L('（村莊，很安全）', ' (a village: safe)')}` + (tier && tp < rp * 0.7 ? `<br><span style="color:var(--bad)">${L(`⚠ 這裡的怪物很強（建議戰力 ${fmt(rp)}）`, `⚠ Strong monsters here (suggested power ${fmt(rp)})`)}</span>` : ''));
   if (tab === 'world') render();
 }
+// what a chest held, shown on a card; the land waits until it is tapped away
+function loot(items, title) {
+  world.paused = true; sfx('chest');
+  const o = h('div', ''); o.id = 'reveal'; o.style.setProperty('--rc', '#ffd060'); o.style.setProperty('--rg', '#ffd06088');
+  const c = h('div', 'panel rc', `<div class="rr">${title}</div>`);
+  for (const it of items) {
+    if (it.coins) c.append(h('div', 'lootrow', `<span class="li">🪙</span><span class="big">+${fmt(it.coins)}</span>`));
+    if (it.die) { const D = DICE[it.die]; c.append(h('div', 'lootrow', `<span class="li die" style="background:${it.die === 'prism' ? 'linear-gradient(135deg,#ffb8e0,#b8f0ff,#c8ffb8,#fff0a0)' : '#' + new THREE.Color(D.color).getHexString()}">⚂</span><span class="big">${D.name}</span><div class="small">${L('到骰子店免費擲', 'Roll it free in the dice shop')}</div>`)); }
+    if (it.mon) { const B = MON[it.mon]; c.append(h('div', 'lootmon', `<img src="${art(B.id)}" alt=""><div class="big">${B.name}</div><div style="color:${RARITY[B.ra].color}">${B.ra} · ${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name}</div><div class="small">${traitText(B)}${it.note ? ' · ' + it.note : ''}</div>`)); }
+  }
+  c.append(h('div', 'small', `<br>${L('點一下繼續', 'Tap to continue')}`)); o.append(c); ui.append(o);
+  o.onclick = () => { o.remove(); world.paused = tab !== 'world'; render(); };
+}
 // a chest: coins (more with treasure and luck), sometimes a free die, sometimes a monster
 function openChest(c) {
   S.opened = S.opened || {}; if (S.opened[c.id]) return; S.opened[c.id] = 1;
@@ -86,18 +99,18 @@ function openChest(c) {
   // the crown of a climb: many coins, and a good die or a rare monster as well (the hardest climbs better still)
   if (c.climb) {
     const n = Math.round(Z.pay * 18 * (c.hard ? 2 : 1) * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; jingle('crystal');
-    let extra;
-    if (Math.random() < 0.5) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + 2 + (c.hard ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)]; gain(B.id, Math.max(1, Z.lv[1])); extra = L(`還有 ${B.name}（${ra}）！`, `and ${B.name} (${ra})!`); }
-    else { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + 1 + (c.hard ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; extra = L(`還有一顆${DICE[d].name}！`, `and a ${DICE[d].name}!`); }
-    toast(L(`🏆 登頂寶箱：🪙 ${fmt(n)}，`, `🏆 Summit chest: 🪙 ${fmt(n)}, `) + extra); save(); render(); return;
+    const got = [{ coins: n }];
+    if (Math.random() < 0.5) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + 2 + (c.hard ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)], r = gain(B.id, Math.max(1, Z.lv[1])); got.push({ mon: B.id, note: r.kind === 'star' ? L('升星！', 'Star up!') : r.kind === 'coins' ? L('已滿星，換成金幣', 'Max stars: coins') : L('新夥伴！', 'New friend!') }); }
+    else { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + 1 + (c.hard ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; got.push({ die: d }); }
+    save(); loot(got, L('🏆 登頂寶箱！', '🏆 Summit chest!')); return;
   }
   // a chest up high holds more
   const high = 1 + Math.max(0, c.pos.y - 12) / 10;
   if (k < 0.18) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.3 + teamBonus('luck') ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)], r = gain(B.id, Math.max(1, Z.lv[0]));
-    toast(L(`寶箱裡有一隻 ${B.name}（${ra}）！`, `A ${B.name} (${ra}) was in the chest!`) + (r.kind === 'star' ? L(' 升星！', ' Star up!') : '')); jingle('crystal'); }
-  else if (k < 0.33) { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.25 ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; toast(L(`寶箱裡有一顆${DICE[d].name}！（到骰子店免費擲）`, `A ${DICE[d].name} was in the chest! (roll it free in the dice shop)`)); }
-  else { const n = Math.round(Z.pay * (4 + Math.random() * 5) * high * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; toast(L(`寶箱：🪙 ${fmt(n)}`, `Chest: 🪙 ${fmt(n)}`)); }
-  save(); render();
+    loot([{ mon: B.id, note: r.kind === 'star' ? L('升星！', 'Star up!') : r.kind === 'coins' ? L('已滿星，換成金幣', 'Max stars: coins') : L('新夥伴！', 'New friend!') }], L('寶箱', 'Chest')); jingle('crystal'); }
+  else if (k < 0.33) { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.25 ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; loot([{ die: d }], L('寶箱', 'Chest')); }
+  else { const n = Math.round(Z.pay * (4 + Math.random() * 5) * high * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; loot([{ coins: n }], L('寶箱', 'Chest')); }
+  save();
 }
 // a home stone: touched once, it can be travelled to from the map
 function touchHome(hm) { S.homes = S.homes || {}; S.lastHome = hm.id; if (S.homes[hm.id]) return; S.homes[hm.id] = 1; save(); sfx('warp'); toast(L(`觸碰了歸家石（${hm.name[0]}）——之後可以從地圖傳送回來`, `Home stone touched (${hm.name[1]}): travel back to it from the map`)); }
@@ -154,9 +167,10 @@ async function go(z, stage, wild) {
   const bars = new Map();
   const view = {
     speed: () => spd,
-    bars(all) { for (const u of all) { let e = bars.get(u); if (!e) { e = h('div', 'hpb' + (u.side ? ' foe' : ''), `<div>${u.B.name} Lv${u.m.lv}</div><div class="b"><i></i></div><div class="sh"></div>`); hud.append(e); bars.set(u, e); }
-      const p = st.screen(u.o.home.clone().add(new THREE.Vector3(0, u.o.s + 0.25, 0))); e.style.left = p.x + 'px'; e.style.top = (p.y - 30) + 'px'; e.querySelector('i').style.width = (100 * u.hp / u.max) + '%'; e.querySelector('.sh').style.width = Math.min(100, 100 * u.shield / u.max) + '%'; e.style.opacity = u.hp > 0 ? 1 : 0; } },
-    num(u, n, col, note = '') { const p = st.screen(u.o.home.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, u.o.s * 0.7, 0))); const e = h('div', 'num', `${n}${note ? `<small>${note}</small>` : ''}`); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.color = col; fly.append(e); setTimeout(() => e.remove(), 950); },
+    bars(all) { this._all = all; for (const u of all) { let e = bars.get(u); if (!e) { e = h('div', 'hpb' + (u.side ? ' foe' : ''), `<div>${u.B.name} Lv${u.m.lv}</div><div class="b"><i></i></div><div class="sh"></div><div class="hpn"></div>`); hud.append(e); bars.set(u, e); }
+      const p = st.screen(u.o.home.clone().add(new THREE.Vector3(0, u.o.s + 0.25, 0))); e.style.left = p.x + 'px'; e.style.top = (p.y - 30) + 'px'; e.querySelector('i').style.width = (100 * Math.max(0, u.hp) / u.max) + '%'; e.querySelector('.sh').style.width = Math.min(100, 100 * u.shield / u.max) + '%';
+      e.querySelector('.hpn').textContent = `${Math.max(0, Math.ceil(u.hp))}/${u.max}`; e.style.opacity = u.hp > 0 || (u.o && u.o.alive) ? 1 : 0; } },
+    num(u, n, col, note = '') { if (this._all) this.bars(this._all); const p = st.screen(u.o.home.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, u.o.s * 0.7, 0))); const e = h('div', 'num', `${n}${note ? `<small>${note}</small>` : ''}`); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.color = col; fly.append(e); setTimeout(() => e.remove(), 950); },
     art(u, name) { const p = st.screen(u.o.home.clone().add(new THREE.Vector3(0, u.o.s + 0.7, 0))); const e = h('div', 'artn', name); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; fly.append(e); setTimeout(() => e.remove(), 1150); },
     tag(u, t) { this.art(u, t); },
   };

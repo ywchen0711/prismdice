@@ -69,7 +69,7 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 @keyframes float { 50% { transform: translateY(-8px); } }
 /* battle: bars over each monster, numbers flying up, the art's name */
 .hpb { position: absolute; width: 74px; transform: translate(-50%, 0); font-size: 11px; text-align: center; text-shadow: 0 1px 0 #000; }
-.hpb .b { height: 7px; border-radius: 4px; background: #2a1a40; border: 1px solid #000; overflow: hidden; } .hpb .b i { display: block; height: 100%; background: var(--good); transition: width 0.25s; }
+.hpb .b { height: 7px; border-radius: 4px; background: #2a1a40; border: 1px solid #000; overflow: hidden; } .hpb .b i { display: block; height: 100%; background: var(--good); transition: width 0.12s; }
 .hpb.foe .b i { background: #ff8a9a; } .hpb .sh { height: 3px; background: #c8a060; margin-top: 1px; border-radius: 2px; }
 .num { position: absolute; transform: translate(-50%, -50%); font-size: 26px; font-weight: bold; text-shadow: 0 2px 0 #000, 0 0 6px #000; animation: up 0.9s ease-out forwards; white-space: nowrap; }
 .num small { display: block; font-size: 12px; }
@@ -100,3 +100,8 @@ body.touching.exploring #touch { display: block; }
 #tJump { right: calc(24px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
 .tbtn.on { background: rgba(230, 170, 40, 0.75); border-color: #ffe27a; color: #fff6d0; }
 #tRunB { right: calc(118px + env(safe-area-inset-right)); bottom: calc(120px + env(safe-area-inset-bottom)); }
+.hpb .hpn { font-size: 10px; color: #fff; opacity: 0.9; }
+.lootrow { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 10px 0; flex-wrap: wrap; } .lootrow .big { font-size: 30px; color: var(--gold); }
+.lootrow .li { font-size: 38px; } .lootrow .li.die { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; font-size: 26px; box-shadow: inset -5px -5px 0 rgba(0, 0, 0, 0.18); }
+.lootrow .small { width: 100%; }
+.lootmon img { width: 60%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 0 14px var(--gold)); animation: float 2.4s ease-in-out infinite; } .lootmon .big { font-size: 24px; color: #fff; }
