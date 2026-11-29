@@ -37,7 +37,7 @@ function frame() {
   top.append(h('div', 'panel coins', `🪙 ${fmt(S.coins)}`), h('div', 'panel pow', `${L('隊伍戰力', 'Team')} ${fmt(teamPower())}`), h('div', 'sp'));
   const lang = h('button', 'mini', LANG === 'en' ? '中文' : 'EN'); lang.onclick = () => { setLang(LANG === 'en' ? 'zh' : 'en'); sfx('ok'); render(); };
   const mus = h('button', 'mini', music.on ? '♪' : '♪̸'); mus.onclick = () => { setMusic(!music.on); render(); };
-  top.append(lang, mus); ui.append(top);
+  top.append(lang, mus, h('div', 'small', 'v' + (window.PD_VER || ''))); ui.append(top);
   const nav = h('div', 'panel'); nav.id = 'nav';
   for (const [id, ic, zh, en] of [['world', '🗺️', '探索', 'Explore'], ['dice', '🎲', '骰子', 'Dice'], ['shop', '🏪', '商店', 'Shop'], ['team', '🐾', '怪物', 'Monsters'], ['book', '📖', '圖鑑', 'Book'], ['online', '🌐', '線上', 'Online']]) {
     const b = h('button', tab === id ? 'on' : '', `<span class="i">${ic}</span>${L(zh, en)}`); b.onclick = () => { tab = id; sfx('cursor'); world.paused = id !== 'world'; render(); }; nav.append(b);
