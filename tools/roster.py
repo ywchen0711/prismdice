@@ -1,6 +1,7 @@
-# 晶骰萌獸 Prismdice: the 200 monsters. Each: id, Chinese name, English name, element, rarity, what it looks like (for
-# the painter; English tags, the creature first). Eight elements of 25 each: 10 N, 7 R, 4 SR, 3 SSR, 1 UR - the
-# rarest the beasts of the old classics (金烏, 玄武, 麒麟, 貔貅, 燭龍...) drawn small and round.
+# 晶骰萌獸 Prismdice: the 300 monsters. Each: id, Chinese name, English name, element, rarity, what it looks like (for
+# the painter; English tags, the creature first). The first 200: eight elements of 25 each (10 N, 7 R, 4 SR, 3 SSR, 1 UR), the
+# rarest the beasts of the old classics (金烏, 玄武, 麒麟, 貔貅, 燭龍...) drawn small and round;
+# the second hundred: twelve or thirteen more of each element, mostly plain ones (6 N, 3-4 R, 2 SR, 1 SSR).
 #   python tools/roster.py   -> js/monsters.js (names, elements, rarities, stats)
 E = ['fire', 'water', 'grass', 'bolt', 'ice', 'earth', 'light', 'dark']
 R = ['N', 'R', 'SR', 'SSR', 'UR']
@@ -213,9 +214,118 @@ M = [
  ('taowu', '檮杌', 'Taowu', 'dark', 'SSR', 'fierce tiger-like beast with long hair and tusks'),
  ('qiongqi', '窮奇', 'Qiongqi', 'dark', 'SSR', 'winged tiger beast, dark stripes, wicked grin'),
  ('abyssdragon', '冥淵龍', 'Abyss Dragon', 'dark', 'UR', 'majestic abyss dragon of black and purple flames, glowing eyes'),
+ # ================================================================ the second hundred (no. 201-300)
+ # ---------------------------------------------------------------- fire
+ ('emberbug', '火金龜', 'Emberbug', 'fire', 'N', 'round beetle with glowing ember wings, grumpy face'),
+ ('toastling', '吐司精', 'Toastling', 'fire', 'N', 'slice of toast creature with burnt edges, sleepy half-closed eyes'),
+ ('hotpotpup', '火鍋狗', 'Hotpotpup', 'fire', 'N', 'puppy sitting in a tiny bubbling hot pot, steam'),
+ ('candlemouse', '蠟燭鼠', 'Candlemouse', 'fire', 'N', 'mouse with a lit candle on its head, dripping wax'),
+ ('sootsprite', '煤灰精', 'Sootsprite', 'fire', 'N', 'fuzzy black soot ball with a scowling face and red eyes'),
+ ('crackerpig', '鞭炮豬', 'Crackerpig', 'fire', 'N', 'piglet wrapped in a string of red firecrackers'),
+ ('kilnowl', '窯燒鴞', 'Kilnowl', 'fire', 'R', 'owl made of glazed red pottery with ember eyes'),
+ ('blazemingo', '火烈鳥', 'Blazemingo', 'fire', 'R', 'flamingo chick with flickering flame feathers, one leg'),
+ ('magmole', '熔岩鼴', 'Magmole', 'fire', 'R', 'mole with glowing lava claws and goggles'),
+ ('brazierbear', '火盆熊', 'Brazierbear', 'fire', 'R', 'stern bear cub holding a bronze fire brazier'),
+ ('lanternkoi', '燈龍鯉', 'Lanternkoi', 'fire', 'SR', 'flying koi made of glowing red paper lanterns'),
+ ('cinderwyvern', '灰燼翼龍', 'Cinderwyvern', 'fire', 'SR', 'small wyvern with ash grey wings and glowing ember cracks'),
+ ('bifang', '畢方', 'Bifang', 'fire', 'SSR', 'one-legged crane bird with blue and red flame feathers, mythical'),
+ # ---------------------------------------------------------------- water
+ ('puddleduck', '水坑鴨', 'Puddleduck', 'water', 'N', 'yellow duckling splashing in a puddle, derpy face'),
+ ('snorkelfrog', '潛水蛙', 'Snorkelfrog', 'water', 'N', 'blue frog wearing a snorkel mask'),
+ ('teapotkin', '茶壺精', 'Teapotkin', 'water', 'N', 'blue and white porcelain teapot creature pouring water'),
+ ('shrimpo', '小蝦米', 'Shrimpo', 'water', 'N', 'tiny curled pink shrimp with big eyes'),
+ ('axolittle', '六角恐龍', 'Axolittle', 'water', 'N', 'pink axolotl with frilly gills, goofy smile'),
+ ('grumpfish', '臭臉魚', 'Grumpfish', 'water', 'N', 'pink blobfish with a droopy grumpy face'),
+ ('mantaling', '魟魚寶', 'Mantaling', 'water', 'R', 'baby manta ray gliding, dark blue back, white belly'),
+ ('crabknight', '蟹騎士', 'Crabknight', 'water', 'R', 'crab wearing a shell helmet holding a tiny trident'),
+ ('geyserpup', '噴泉狗', 'Geyserpup', 'water', 'R', 'puppy with a water fountain spouting from its head'),
+ ('misthare', '霧兔', 'Misthare', 'water', 'R', 'rabbit made of swirling mist and water droplets'),
+ ('mermaidcat', '人魚貓', 'Mermaidcat', 'water', 'SR', 'white cat with a blue fish tail, sea foam'),
+ ('kappa', '河童', 'Kappa', 'water', 'SR', 'kappa creature with a water dish on its head and a turtle shell'),
+ ('jiaolong', '蛟龍', 'Jiaolong', 'water', 'SSR', 'young river dragon with long whiskers in swirling water, mythical'),
+ # ---------------------------------------------------------------- grass
+ ('peapod', '豌豆莢', 'Peapod', 'grass', 'N', 'pea pod creature with three peas peeking out'),
+ ('mosslug', '苔蘚蛞蝓', 'Mosslug', 'grass', 'N', 'slug covered in soft moss, sleepy face'),
+ ('radishkid', '蘿蔔頭', 'Radishkid', 'grass', 'N', 'white radish creature with leaf hair, grumpy face'),
+ ('pinecub', '松果熊', 'Pinecub', 'grass', 'N', 'bear cub wearing pinecone armour'),
+ ('teasprout', '茶葉精', 'Teasprout', 'grass', 'N', 'tiny curled tea leaf sprite with a steaming cup'),
+ ('bonsaipup', '盆栽犬', 'Bonsaipup', 'grass', 'N', 'puppy with a small bonsai tree growing on its back'),
+ ('mantiskid', '螳螂仔', 'Mantiskid', 'grass', 'R', 'small praying mantis, proud pose, raised claws'),
+ ('mandrake', '曼德拉草', 'Mandrake', 'grass', 'R', 'crying mandrake root creature with a leaf crown'),
+ ('leafowl', '葉羽鴞', 'Leafowl', 'grass', 'R', 'owl with leaf feathers and acorn ear tufts'),
+ ('chameleaf', '葉變龍', 'Chameleaf', 'grass', 'R', 'chameleon with leaf frills and a curled tail'),
+ ('flowerfox', '花狐', 'Flowerfox', 'grass', 'SR', 'fox whose tails are pink flower petals'),
+ ('treantling', '樹人寶', 'Treantling', 'grass', 'SR', 'chubby tree creature with a mossy beard, wise old face'),
+ ('fusang', '扶桑', 'Fusang', 'grass', 'SSR', 'mythical mulberry tree spirit with small suns in its branches'),
+ # ---------------------------------------------------------------- bolt
+ ('batterbug', '電池蟲', 'Batterbug', 'bolt', 'N', 'beetle with a battery shell and a plus sign'),
+ ('staticsheep', '靜電羊', 'Staticsheep', 'bolt', 'N', 'sheep with frizzy puffy wool full of static sparks'),
+ ('zapnut', '電栗子', 'Zapnut', 'bolt', 'N', 'chestnut creature crackling with electricity'),
+ ('bulbfish', '燈泡魚', 'Bulbfish', 'bolt', 'N', 'anglerfish with a lightbulb lure and goofy teeth'),
+ ('radiokid', '收音機', 'Radiokid', 'bolt', 'N', 'little retro radio creature with antenna ears'),
+ ('coilsnail', '線圈蝸', 'Coilsnail', 'bolt', 'N', 'snail with a copper coil shell throwing sparks'),
+ ('thunderbull', '雷牛', 'Thunderbull', 'bolt', 'R', 'calf with lightning bolt horns'),
+ ('robopup', '機械犬', 'Robopup', 'bolt', 'R', 'small robot puppy with glowing yellow eyes'),
+ ('kitesprite', '風箏精', 'Kitesprite', 'bolt', 'R', 'diamond kite creature with a string tail, lightning'),
+ ('neonmoth', '霓虹蛾', 'Neonmoth', 'bolt', 'R', 'moth with glowing neon yellow wings'),
+ ('raiju', '雷獸', 'Raiju', 'bolt', 'SR', 'raiju lightning weasel with crackling blue fur'),
+ ('gearknight', '齒輪騎士', 'Gearknight', 'bolt', 'SR', 'little clockwork knight creature with a gear shield'),
+ ('leigong', '雷公', 'Leigong', 'bolt', 'SSR', 'thunder god bird creature with a ring of drums, mythical'),
+ # ---------------------------------------------------------------- ice
+ ('frostmitten', '手套精', 'Frostmitten', 'ice', 'N', 'knitted mitten creature with frost and button eyes'),
+ ('icepop', '冰棒', 'Icepop', 'ice', 'N', 'popsicle creature with a bite missing, wide shocked eyes'),
+ ('snowmole', '雪鼴', 'Snowmole', 'ice', 'N', 'white mole popping out of snow, squinting'),
+ ('icicrab', '冰蟹', 'Icicrab', 'ice', 'N', 'crab with icicle claws'),
+ ('mochisnow', '雪見麻糬', 'Mochisnow', 'ice', 'N', 'white mochi creature dusted with frost'),
+ ('flurrybird', '雪麻雀', 'Flurrybird', 'ice', 'N', 'round sparrow puffed up against the cold, snowflakes'),
+ ('yakling', '犛牛寶', 'Yakling', 'ice', 'R', 'shaggy baby yak with frosty fur, sleepy'),
+ ('snowmonkey', '雪猴', 'Snowmonkey', 'ice', 'R', 'snow monkey with a red face sitting in snow'),
+ ('crystalcrane', '冰鶴', 'Crystalcrane', 'ice', 'R', 'crane with icy crystal feathers'),
+ ('frostgolem', '冰魔像', 'Frostgolem', 'ice', 'SR', 'chunky ice golem with a tiny head, grumpy'),
+ ('hailstorm', '雹雲精', 'Hailstorm', 'ice', 'SR', 'storm cloud creature dropping hail, angry eyebrows'),
+ ('icelion', '霜鬃獅', 'Frostmane Lion', 'ice', 'SSR', 'lion with an icy crystal mane, majestic'),
+ # ---------------------------------------------------------------- earth
+ ('sandcastle', '沙堡精', 'Sandcastle', 'earth', 'N', 'sandcastle creature with a little flag on top'),
+ ('boulderbun', '岩兔', 'Boulderbun', 'earth', 'N', 'rabbit with rocky ears and stone paws'),
+ ('wormy', '蚯蚓寶', 'Wormy', 'earth', 'N', 'pink earthworm wearing a tiny hat'),
+ ('termitekid', '白蟻寶', 'Termitekid', 'earth', 'N', 'termite beside its dirt mound house'),
+ ('pugstone', '石巴哥', 'Pugstone', 'earth', 'N', 'pug dog made of grey stone, wrinkly face'),
+ ('scorplet', '小蠍', 'Scorplet', 'earth', 'N', 'baby scorpion, sandy colour, stubby tail'),
+ ('camelkid', '駱駝寶', 'Camelkid', 'earth', 'R', 'baby camel with two humps carrying a tiny bag'),
+ ('terracotta', '兵馬俑', 'Terracotta', 'earth', 'R', 'little terracotta warrior figure creature, stern face'),
+ ('geodecat', '晶洞貓', 'Geodecat', 'earth', 'R', 'cat with a split geode back full of purple crystals'),
+ ('golemite', '石魔像', 'Golemite', 'earth', 'SR', 'round stone golem with moss and glowing runes'),
+ ('antlion', '蟻獅', 'Antlion', 'earth', 'SR', 'antlion larva in a sand pit with big jaws, goofy'),
+ ('xiezhi', '獬豸', 'Xiezhi', 'earth', 'SSR', 'one-horned justice beast like a goat, stern, mythical'),
+ # ---------------------------------------------------------------- light
+ ('halopup', '光環狗', 'Halopup', 'light', 'N', 'white puppy with a small golden halo'),
+ ('candybell', '糖果鈴', 'Candybell', 'light', 'N', 'pink bell creature with a ribbon bow'),
+ ('fireflykid', '螢火蟲', 'Fireflykid', 'light', 'N', 'firefly with a glowing yellow tail'),
+ ('mirrorbit', '鏡子精', 'Mirrorbit', 'light', 'N', 'round hand mirror creature with a smug face'),
+ ('prismbug', '稜鏡蟲', 'Prismbug', 'light', 'N', 'beetle with a prism crystal shell casting rainbows'),
+ ('sundrop', '晨露精', 'Sundrop', 'light', 'N', 'golden dewdrop sprite with sun rays'),
+ ('swanlet', '天鵝寶', 'Swanlet', 'light', 'R', 'fluffy white baby swan with a golden beak'),
+ ('lanternfox', '提燈狐', 'Lanternfox', 'light', 'R', 'white fox carrying a glowing lantern in its mouth'),
+ ('angelfish', '天使魚', 'Angelfish', 'light', 'R', 'angelfish with feathered fins and a halo'),
+ ('templecat', '招財神貓', 'Templecat', 'light', 'SR', 'white lucky cat statue raising a paw, golden bell'),
+ ('stardeer', '星鹿', 'Stardeer', 'light', 'SR', 'deer with constellation antlers and starry fur'),
+ ('luan', '青鸞', 'Luan', 'light', 'SSR', 'mythical luan bird with five-coloured long tail feathers'),
+ # ---------------------------------------------------------------- dark
+ ('sockghost', '襪子鬼', 'Sockghost', 'dark', 'N', 'droopy ghost made of a lost striped sock'),
+ ('gloomshroom', '陰菇', 'Gloomshroom', 'dark', 'N', 'gloomy grey mushroom with dark spots, sad face'),
+ ('ratling', '溝鼠', 'Ratling', 'dark', 'N', 'scruffy grey rat with a crooked tooth grin'),
+ ('cursedoll', '詛咒娃娃', 'Cursedoll', 'dark', 'N', 'stitched voodoo doll creature with button eyes'),
+ ('nightjelly', '暗夜水母', 'Nightjelly', 'dark', 'N', 'dark purple jellyfish with glowing spots'),
+ ('tanuki', '狸貓', 'Tanuki', 'dark', 'N', 'tanuki with a leaf on its head, mischievous grin'),
+ ('mimic', '寶箱怪', 'Mimic', 'dark', 'R', 'treasure chest mimic with a tongue and little teeth'),
+ ('shadowmoth', '夜蛾', 'Shadowmoth', 'dark', 'R', 'big fuzzy dark moth with eye patterns on its wings'),
+ ('jiangshi', '殭屍娃', 'Jiangshi', 'dark', 'R', 'hopping jiangshi creature with a paper talisman on its forehead'),
+ ('nekomata', '貓又', 'Nekomata', 'dark', 'SR', 'two-tailed black cat demon with purple ghost flames'),
+ ('reaperling', '死神寶', 'Reaperling', 'dark', 'SR', 'tiny hooded reaper creature holding a small scythe'),
+ ('jiuying', '九嬰', 'Jiuying', 'dark', 'SSR', 'nine-headed serpent hatchling, purple scales, mythical'),
 ]
-assert len(M) == 200, len(M)
-assert len({m[0] for m in M}) == 200
+assert len(M) == 300, len(M)
+assert len({m[0] for m in M}) == 300
 if __name__ == '__main__':
     import json, os, random
     from collections import Counter
@@ -230,5 +340,5 @@ if __name__ == '__main__':
         out.append({'id': mid, 'no': i + 1, 'name': [zh, en], 'el': el, 'ra': ra, 'hp': round(hp * 10), 'atk': round(atk * 2.4), 'def': round(df * 1.6), 'spd': round(spd * 1.5)})
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     open(os.path.join(root, 'js', 'monsters.js'), 'w', encoding='utf-8').write(
-        '// the 200 monsters (made by tools/roster.py): no., name [zh, en], element, rarity, base stats\nexport const MONSTERS = ' + json.dumps(out, ensure_ascii=False) + ';\n')
+        '// the 300 monsters (made by tools/roster.py): no., name [zh, en], element, rarity, base stats\nexport const MONSTERS = ' + json.dumps(out, ensure_ascii=False) + ';\n')
     print('ok', len(out))

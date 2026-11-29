@@ -1,7 +1,7 @@
 // The tamer's state and the rules that change it: coins, the monsters owned (each with its level, experience and
 // stars), the team of five, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
 // training, selling, the rewards of a fight. Saved in the browser.
-import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity } from './data.js?v=22';
+import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS } from './data.js?v=23';
 
 const KEY = 'prismdice-save-v1';
 export const S = { earned: 0, visited: { meadow: 1 }, pos: null, coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
@@ -16,7 +16,7 @@ export function reset() { try { localStorage.removeItem(KEY); } catch (e) { /* *
 export const TEAM = 5;   // (monsters on a side)
 export const xpNeed = (lv) => Math.round(18 * Math.pow(lv, 1.55));
 export function stats(m) {
-  const B = MON[m.id], k = (1 + 0.085 * (m.lv - 1)) * (1 + 0.12 * (m.star || 0));
+  const B = MON[m.id], k = (1 + 0.12 * (m.lv - 1)) * (1 + 0.12 * (m.star || 0));
   return { hp: Math.round(B.hp * k), atk: Math.round(B.atk * k), def: Math.round(B.def * k), spd: Math.round(B.spd * (1 + 0.02 * (m.lv - 1)) * (1 + 0.05 * (m.star || 0))) };
 }
 export const power = (m) => { const s = stats(m); return Math.round(s.hp / 10 + s.atk * 1.4 + s.def + s.spd * 0.8); };
@@ -102,6 +102,20 @@ export function foes(zone, stage) {
     out.push({ uid: -1 - i, id: m.id, lv: Math.max(1, lv + (boss ? 2 : Math.floor(Math.random() * 3) - 1)), star: 0, boss });
   }
   return out;
+}
+// now and then a pack that fights as one: four of one element (its team bonus at the top), or two pairs of elements
+// that set off a reaction together (a combo) - the land's levels and rarities, but chosen to fit
+export function bondFoes(zone, stage) {
+  const Z = ZONES[zone], lv = Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * ((stage - 1) / (STAGES - 1)));
+  let els, kind;
+  if (Math.random() < 0.5) { const e = pick(Z.els); els = [e, e, e, e, pick(Z.els)]; kind = e; }
+  else { const cs = Object.entries(COMBOS).filter(([, c]) => c.els.some((e) => Z.els.includes(e))), [k, c] = pick(cs.length ? cs : Object.entries(COMBOS)); els = [c.els[0], c.els[0], c.els[1], c.els[1], pick(c.els)]; kind = k; }
+  const out = els.map((el, i) => {
+    let r = Math.random() * 100, ra = 'N'; for (let k = 0; k < 5; k++) { r -= Z.ra[k]; if (r < 0) { ra = RARITIES[k]; break; } }
+    const p = MONSTERS.filter((m) => m.ra === ra && m.el === el), m = pick(p.length ? p : MONSTERS.filter((x) => x.el === el));
+    return { uid: -1 - i, id: m.id, lv: Math.max(1, lv + Math.floor(Math.random() * 3) - 1), star: 0 };
+  });
+  out.kind = kind; return out;
 }
 // what a win brings: coins, experience to the team (levels gained), the next stage or land opened
 export function reward(zone, stage, won, team) {

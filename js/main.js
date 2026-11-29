@@ -1,17 +1,17 @@
 // 晶骰萌獸 · Prismdice: buy monsters, fight with them for coins, spend the coins on dice that roll new monsters (the
 // dearer the die, the rarer they come), and take a stronger team to the richer lands. Screens: the lands (fight),
-// the dice, the shop, the tamer's monsters, the book of all 200. Touch first (iPad and phones), mouse and keys too.
+// the dice, the shop, the tamer's monsters, the book of all 300. Touch first (iPad and phones), mouse and keys too.
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=22';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=22';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=22';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=23';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=23';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=23';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=22';
-import { fight, REACT, MARK_ICON } from './battle.js?v=22';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=22';
+import { Stage, Die } from './stage.js?v=23';
+import { fight, REACT, MARK_ICON } from './battle.js?v=23';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=23';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -267,7 +267,7 @@ function helpModal() {
     + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，五隻一隊自動戰鬥，打贏得金幣與經驗。野生怪物和你的怪物規則完全一樣，只是等級依地區而定。', 'Touch wild monsters to fight; five on a side fight by themselves; wins pay coins and experience. Wild monsters follow exactly your rules; only their levels depend on where they live.')}</li>
       <li>${L('金幣可以在「骰子」擲出新怪物（越貴越稀有，重複會升星），或在「商店」直接買。', 'Spend coins on dice (dearer dice roll rarer; duplicates gain stars) or buy in the shop.')}</li>
       <li>${L('離爐心村越遠、越高、越深，怪物越強、獎勵越多。村莊裡沒有怪物。', 'The farther from Hearthvale, the higher and the deeper, the stronger the monsters and the richer the rewards. Villages have none.')}</li>
-      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. Eight legends wait in the hardest places.')}</li>
+      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。🔗 腳下有旋轉藍色三弧圈的是「羈絆隊」：同屬性四隻或組合技搭配，比較難打。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. 🔗 A turning blue ring of three arcs marks a bonded pack: four of an element or a combo, harder to beat. Eight legends wait in the hardest places.')}</li>
       <li>${L('每塊歸家石旁有一座🌀傳送門，走進去就能傳送到其他去過的地區（也可以從地圖點歸家石傳送）；戰敗會回到最後碰過的歸家石。', 'Beside every home stone stands a 🌀 portal: step in to travel to any region you have reached (or tap a home stone on the map); beaten, you wake at the last one.')}</li></ul>`)
     + sec(L('可以探索的地方', 'Places to explore'), `<ul><li>${L('金色光柱：攀爬難關，登頂寶箱有大獎。', 'Golden beams: climbs with big prizes at the top.')}</li>`
       + PLACES.map((p) => `<li>${p.icon} <b>${regionName(p.id) || p.id}</b>：${L(p.how[0], p.how[1])}${S.visited && S.visited[p.id] ? ' ✓' : ''}</li>`).join('') + `<li>${L('第一次發現秘境會得到獎勵。', 'Finding a hidden place the first time brings a reward.')}</li></ul>`)
@@ -339,7 +339,7 @@ async function go(z, stage, wild) {
   const team = S.team.map(byUid).filter(Boolean); if (!team.length) { toast(L('先到商店買隻怪物吧！', 'Buy a monster in the shop first!')); return; }
   S.zone = z;
   const fs = wild && wild.lineup ? wild.lineup : foes(z, stage); fs.forEach((f) => (S.seen[f.id] = 1));
-  const won = await battle(z, `${ZONES[z].name} · ${wild && wild.boss ? '⚠️ ' + L('頭目', 'Boss') : wild && wild.rare ? '✨ ' + L('稀有', 'Rare') : stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, team, fs, { music: stage === STAGES ? 'boss' : 'battle' });
+  const won = await battle(z, `${ZONES[z].name} · ${wild && wild.boss ? '⚠️ ' + L('頭目', 'Boss') : wild && wild.rare ? '✨ ' + L('稀有', 'Rare') : wild && wild.bond ? '🔗 ' + L('羈絆隊', 'Bonded pack') : stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, team, fs, { music: stage === STAGES ? 'boss' : 'battle' });
   const r = reward(z, stage, won, {}); pushScore();
   // a rare one beaten joins the team's box; a legend too (once)
   let joined = null;
@@ -374,7 +374,7 @@ function diceTab(w) {
     const b10 = h('button', 'btn gold', `×10`); b10.disabled = S.coins < D.price * 10; b10.onclick = () => rollDie(d, 10); b10.style.marginLeft = '6px';
     c.append(b, b10); const fr = (S.free && S.free[d]) || 0; if (fr) { const bf = h('button', 'btn', `${L('免費', 'Free')} ×${fr}`); bf.style.cssText = 'display:block;margin:8px auto 0'; bf.onclick = () => rollDie(d, 1, true); c.append(bf); } g.append(c);
   }
-  w.append(g, h('div', 'small', `<br>${L('已擲骰', 'Rolled')} ${S.rolls} · ${L('圖鑑', 'Book')} ${Object.keys(S.owned).length}/200`));
+  w.append(g, h('div', 'small', `<br>${L('已擲骰', 'Rolled')} ${S.rolls} · ${L('圖鑑', 'Book')} ${Object.keys(S.owned).length}/${MONSTERS.length}`));
 }
 async function rollDie(d, times = 1, free = false) {
   if (busy) return; initAudio(); busy = true; const D = DICE[d], got = [];
@@ -476,11 +476,11 @@ function showMon(B, m) {
   const mm = modal(box);
 }
 
-// ---------------------------------------------------------------- the book of all 200
+// ---------------------------------------------------------------- the book of all 300
 let bookEl = 'all';
 function bookTab(w) {
   const own = Object.keys(S.owned).length, seen = Object.keys(S.seen).length;
-  w.append(h('h2', '', `${L('怪物圖鑑', 'Monster Book')} ${own}/200`), h('div', 'small', L(`見過 ${seen} 種；擁有的會顯示彩色。`, `Seen ${seen}; the ones you own are in colour.`)));
+  w.append(h('h2', '', `${L('怪物圖鑑', 'Monster Book')} ${own}/${MONSTERS.length}`), h('div', 'small', L(`見過 ${seen} 種；擁有的會顯示彩色。`, `Seen ${seen}; the ones you own are in colour.`)));
   const f = h('div', 'row'); f.style.margin = '8px 0';
   for (const e of ['all', ...Object.keys(ELEMENTS)]) { const b = h('button', 'mini', e === 'all' ? L('全部', 'All') : `${ELEMENTS[e].icon}${ELEMENTS[e].name}`); b.style.cssText = `padding:4px 10px;border-radius:10px;border:2px solid ${bookEl === e ? 'var(--gold)' : 'var(--edge2)'};background:rgba(40,28,74,.85)`; b.onclick = () => { bookEl = e; render(); }; f.append(b); }
   w.append(f);
@@ -494,7 +494,7 @@ function bookTab(w) {
 function title() {
   st.setLand('meadow'); st.clearMons(); const picks = ['flicktail', 'droplet', 'sproutling', 'snowbun', 'starbit']; picks.forEach((id, i) => st.addMon(id, (i - 2) * 2, 1 + Math.abs(i - 2) * -0.4)); st.orbit = true;
   ui.innerHTML = ''; const t = h('div', ''); t.id = 'title';
-  t.innerHTML = `<h1>${L('晶骰萌獸', 'Prismdice')}</h1><div class="sub">${L('Prismdice · 擲骰收集 200 隻萌獸', '晶骰萌獸 · Roll dice, collect 200 cuties')}</div><div class="small" style="position:absolute;right:12px;bottom:10px">v${window.PD_VER || ''}</div>`;
+  t.innerHTML = `<h1>${L('晶骰萌獸', 'Prismdice')}</h1><div class="sub">${L('Prismdice · 擲骰收集 300 隻萌獸', '晶骰萌獸 · Roll dice, collect 300 cuties')}</div><div class="small" style="position:absolute;right:12px;bottom:10px">v${window.PD_VER || ''}</div>`;
   const go1 = h('button', 'btn', hasSave() ? L('繼續', 'Continue') : L('開始冒險', 'Start'));
   go1.onclick = async () => { initAudio(); sfx('ok'); go1.disabled = true; if (!load()) newGame(); start(); };
   t.append(go1);
@@ -550,7 +550,7 @@ async function boardView(w) {
   pushScore(true);
   try {
     const rows = await NET.board(boardKind), me = NET.myId();
-    list.innerHTML = '<br>' + (rows.length ? rows.map((r, i) => `<div class="zone" style="padding:6px 10px;margin-bottom:5px;${r.user_id === me ? 'border-color:var(--gold)' : ''}"><div style="width:36px;font-size:18px;color:${i < 3 ? 'var(--gold)' : 'var(--dim)'}">${['🥇', '🥈', '🥉'][i] || i + 1}</div>${r.ace && MON[r.ace] ? `<img src="${art(r.ace)}" style="width:40px;height:40px;object-fit:contain">` : ''}<div class="zn" style="font-size:16px">${esc(r.name || L('無名馴獸師', 'Nameless tamer'))}${r.user_id === me ? L('（你）', ' (you)') : ''}</div><div class="sp"></div><div class="pay">${boardKind === 'power' ? '⚔️ ' + fmt(r.power) : boardKind === 'book' ? '📖 ' + r.book + '/200' : '🪙 ' + fmt(r.wealth)}</div></div>`).join('') : `<div class="small">${L('還沒有人上榜，快來當第一名！', 'Nobody yet: be the first!')}</div>`);
+    list.innerHTML = '<br>' + (rows.length ? rows.map((r, i) => `<div class="zone" style="padding:6px 10px;margin-bottom:5px;${r.user_id === me ? 'border-color:var(--gold)' : ''}"><div style="width:36px;font-size:18px;color:${i < 3 ? 'var(--gold)' : 'var(--dim)'}">${['🥇', '🥈', '🥉'][i] || i + 1}</div>${r.ace && MON[r.ace] ? `<img src="${art(r.ace)}" style="width:40px;height:40px;object-fit:contain">` : ''}<div class="zn" style="font-size:16px">${esc(r.name || L('無名馴獸師', 'Nameless tamer'))}${r.user_id === me ? L('（你）', ' (you)') : ''}</div><div class="sp"></div><div class="pay">${boardKind === 'power' ? '⚔️ ' + fmt(r.power) : boardKind === 'book' ? '📖 ' + r.book + '/' + MONSTERS.length : '🪙 ' + fmt(r.wealth)}</div></div>`).join('') : `<div class="small">${L('還沒有人上榜，快來當第一名！', 'Nobody yet: be the first!')}</div>`);
   } catch (e) { list.innerHTML = `<br><div class="small">${L('排行榜暫時連不上。', 'The leaderboard is unreachable right now.')} (${esc(e.message)})</div>`; }
 }
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

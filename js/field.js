@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY } from './pw/world.js';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=22';
-import { foes } from './game.js?v=22';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=23';
+import { foes, bondFoes } from './game.js?v=23';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
@@ -212,6 +212,8 @@ export class Field {
       const fromStart = this.start ? Math.hypot(x - this.start.x, z - this.start.z) : 99;
       // now and then a boss: a pack led by one rarer and well above the land's level (one at a time, not by the first village)
       const boss = !rare && fromStart > 60 && !this.wild.some((q) => q.boss) && Math.random() < 0.05;
+      // and now and then a bonded pack (marked with a turning ring of three arcs)
+      const bond = !rare && !boss && fromStart > 40 && Math.random() < 0.1;
       let lineup, id, stage = 9;
       // a pack of the land's kind with a leader in the middle
       const led = (lid, lv, up) => { const f = foes(tier, 9); while (f.length < 5) f.push({ ...f[0], uid: -1 - f.length }); f.forEach((q) => { q.lv += up; q.boss = false; }); f[2] = { uid: -3, id: lid, lv, star: boss ? 1 : 0, boss: true }; return f; };
@@ -223,9 +225,16 @@ export class Field {
         id = pick[Math.floor(Math.random() * pick.length)].id; lineup = led(id, Z.lv[1] + 5 + Math.floor(Math.random() * 3), 2);
       } else {   // (the meadows: gentle by the first village, harder the farther out)
         const fromHome = this.start ? Math.hypot(x - this.start.x, z - this.start.z) : 99;
-        stage = tier === 'meadow' ? Math.max(1, Math.min(9, Math.floor(fromHome / 22))) : 1 + Math.floor(Math.random() * 9); lineup = foes(tier, stage); id = lineup[0].id; }
+        stage = tier === 'meadow' ? Math.max(1, Math.min(9, Math.floor(fromHome / 22))) : 1 + Math.floor(Math.random() * 9);
+        if (bond) stage = Math.max(stage, 6);
+        lineup = bond ? bondFoes(tier, stage) : foes(tier, stage); id = lineup[0].id; }
       const o = this.sprite(id, boss ? 1.8 : rare ? 1.3 : undefined); o.position.set(x, y, z); this.g.add(o);
-      const w = { tier, stage, lineup, id, o, home: V(x, y, z), pos: V(x, y, z), ph: Math.random() * 6, wait: Math.random() * 3, aim: null, rare, boss, low: deepDown || sea };
+      const w = { tier, stage, lineup, id, o, home: V(x, y, z), pos: V(x, y, z), ph: Math.random() * 6, wait: Math.random() * 3, aim: null, rare, boss, bond, low: deepDown || sea };
+      if (bond) {
+        const spin = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ color: 0x7cf2ff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+        for (let k = 0; k < 3; k++) spin.add(new THREE.Mesh(new THREE.RingGeometry(0.55, 0.72, 16, 1, k * Math.PI * 2 / 3, Math.PI * 0.45), mat));
+        spin.add(new THREE.Mesh(new THREE.RingGeometry(0.8, 0.86, 32), mat)); spin.rotation.x = -Math.PI / 2; spin.position.y = 0.06; o.add(spin); w.spin = spin;
+      }
       if (boss) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 28), new THREE.MeshBasicMaterial({ color: 0xff4060, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; o.add(ring); w.glow = ring; if (this.onBoss) this.onBoss(w); }
       if (rare) { const glow = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; o.add(glow); w.glow = glow; }
       this.wild.push(w); return w;
@@ -293,6 +302,7 @@ export class Field {
     }
     // chests near by show (and open when touched); home stones and the legends
     for (const c of this.chests) { const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); c.o.visible = d < 70 && !cb.opened(c.id); if (c.beam) c.beam.visible = !cb.opened(c.id) && d < 260; if (c.o.visible) { c.o.children[1].position.y = 0.66 + Math.sin(t * 3) * 0.03; if (d < 1.3 && Math.abs(c.pos.y - P.y) < 2) cb.chest(c); } }
+    for (const w of this.wild) if (w.spin) w.spin.rotation.z += dt * 2.5;
     // portals: the disc swirls; stepping in opens the way (once, until the team steps out again)
     let inside = null;
     for (const pt of this.portals || []) { pt.disc.material.opacity = 0.4 + Math.sin(performance.now() / 330 + pt.pos.x) * 0.15; pt.disc.rotation.z += dt * 2; if (Math.hypot(pt.pos.x - P.x, pt.pos.z - P.z) < 0.9 && Math.abs(pt.pos.y - P.y) < 1.6) inside = pt; }
