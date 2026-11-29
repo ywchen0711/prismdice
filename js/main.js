@@ -6,7 +6,7 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=19';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=19';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=19';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=20';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=5';
 import { Stage, Die } from './stage.js?v=19';
@@ -20,7 +20,7 @@ const world = new Field(st, art); st.worldG = world.g;
 // what the land tells the game: a new region underfoot, wild monsters met, a chest, a home stone, a legend
 const CB = {
   region: (r) => enterRegion(r), meet: (w) => meet(w), luck: () => teamBonus('luck'), opened: (id) => !!(S.opened && S.opened[id]), beaten: (id) => !!(S.legends && S.legends[id]),
-  chest: (c) => openChest(c), home: (h) => touchHome(h), legend: (L) => meetLegend(L),
+  chest: (c) => openChest(c), home: (h) => touchHome(h), legend: (L) => meetLegend(L), portal: (pt) => portalModal(pt),
 };
 // the others, live: where I am goes out a few times a second while I move (and now and then when I stand still)
 let live = null, sentAt = 0, lastSent = null, teamAt = 0;
@@ -212,6 +212,23 @@ function openChest(c) {
   save();
 }
 // a home stone: touched once, it can be travelled to from the map
+// a portal: every region's portal in a list, the land's monster level beside it; the ones already reached (their home
+// stone or portal touched) take you there at once
+function portalModal(pt) {
+  if (busy || tab !== 'world' || document.getElementById('modal')) return;
+  touchHome(pt.home); sfx('warp');
+  const box = h('div', '', `<h2>🌀 ${L('傳送門', 'Portal')}</h2><div class="small">${L('選一個目的地。去過的地方（碰過那裡的歸家石或傳送門）才能傳送。', 'Choose where to go. You can travel to places you have reached (touched their home stone or portal).')}</div>`);
+  const list = h('div', ''); list.style.cssText = 'max-height:56vh;overflow:auto;margin-top:8px';
+  const rows = world.portals.map((q) => { const tz = tierAt(q.pos.x, q.pos.z), Z = tz ? ZONES[tz] : null; return { q, Z, lv: Z ? Z.lv[0] : 0 }; }).sort((a, b) => a.lv - b.lv);
+  for (const { q, Z } of rows) {
+    const open = S.homes && S.homes[q.id], here = q === pt, r = h('div', 'zone', `<div class="zn" style="font-size:16px">${q.home.name[LANG === 'en' ? 1 : 0] || q.id}${here ? L('（這裡）', ' (here)') : ''}</div><div class="small">${Z ? `${Z.name} · Lv ${Z.lv[0]}–${Z.lv[1]}` : L('村莊（沒有怪物）', 'A village (no monsters)')}</div><div class="sp"></div>`);
+    r.style.cssText = 'padding:6px 10px;margin-bottom:5px;align-items:center;gap:8px' + (open ? '' : ';opacity:.5');
+    const b = h('button', 'btn' + (open && !here ? '' : ' alt'), here ? '📍' : open ? L('傳送', 'Go') : '🔒'); b.style.cssText = 'padding:4px 12px;font-size:14px'; b.disabled = here || !open;
+    b.onclick = () => { m.remove(); world.warpHome(q.id); S.lastHome = q.id; sfx('warp'); toast(L(`傳送到 ${q.home.name[0]}`, `Travelled to ${q.home.name[1]}`)); };
+    r.append(b); list.append(r);
+  }
+  box.append(list); const m = modal(box);
+}
 function touchHome(hm) { S.homes = S.homes || {}; S.lastHome = hm.id; if (S.homes[hm.id]) return; S.homes[hm.id] = 1; save(); sfx('warp'); toast(L(`觸碰了歸家石（${hm.name[0]}）——之後可以從地圖傳送回來`, `Home stone touched (${hm.name[1]}): travel back to it from the map`)); }
 // a legend on its high place: a hard fight; beaten, it joins
 function meetLegend(Lg) { if (busy) return; const Z = ZONES[Lg.tier], top = Math.max(Z.lv[1] + 8, 40), el = MON[Lg.id].el, att = MONSTERS.filter((m) => m.ra === 'SSR' && m.el === el).slice(0, 2), sr = MONSTERS.filter((m) => m.ra === 'SR' && m.el === el).slice(0, 2);
@@ -249,7 +266,7 @@ function helpModal() {
       <li>${L('金幣可以在「骰子」擲出新怪物（越貴越稀有，重複會升星），或在「商店」直接買。', 'Spend coins on dice (dearer dice roll rarer; duplicates gain stars) or buy in the shop.')}</li>
       <li>${L('離爐心村越遠、越高、越深，怪物越強、獎勵越多。村莊裡沒有怪物。', 'The farther from Hearthvale, the higher and the deeper, the stronger the monsters and the richer the rewards. Villages have none.')}</li>
       <li>${L('✨ 發光的稀有怪物會躲你，追上打倒就加入。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters run from you: beat one and it joins. Eight legends wait in the hardest places.')}</li>
-      <li>${L('碰過的歸家石可以從地圖傳送；戰敗會回到最後碰過的歸家石。', 'Home stones you touched can be travelled to from the map; beaten, you wake at the last one.')}</li></ul>`)
+      <li>${L('每塊歸家石旁有一座🌀傳送門，走進去就能傳送到其他去過的地區（也可以從地圖點歸家石傳送）；戰敗會回到最後碰過的歸家石。', 'Beside every home stone stands a 🌀 portal: step in to travel to any region you have reached (or tap a home stone on the map); beaten, you wake at the last one.')}</li></ul>`)
     + sec(L('可以探索的地方', 'Places to explore'), `<ul><li>${L('金色光柱：攀爬難關，登頂寶箱有大獎。', 'Golden beams: climbs with big prizes at the top.')}</li>`
       + PLACES.map((p) => `<li>${p.icon} <b>${regionName(p.id) || p.id}</b>：${L(p.how[0], p.how[1])}${S.visited && S.visited[p.id] ? ' ✓' : ''}</li>`).join('') + `<li>${L('第一次發現秘境會得到獎勵。', 'Finding a hidden place the first time brings a reward.')}</li></ul>`)
     + sec(L('戰鬥', 'Battles'), `<ul><li>${L('即時戰鬥：雙方在戰場上自由移動，照各自的「戰術」行動（在「怪物」裡點一隻怪物設定）。水、雷、冰、光是遠程，其他會衝上去近戰。', 'Real time: both sides move freely and act by their tactics (set them by tapping a monster under Monsters). Water, bolt, ice and light shoot from afar; the rest close in.')}</li>

@@ -60,6 +60,20 @@ export class Field {
     this.homes = W.homes.map((h) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 6), stone); o.position.set(h.pos[0], h.pos[1] + 0.8, h.pos[2]); this.g.add(o); return { id: h.id, pos: V(...h.pos), o, name: REGIONS[regionAt(h.pos[0], h.pos[2])] ? REGIONS[regionAt(h.pos[0], h.pos[2])].name : ['', ''] }; });
     this.legends = W.crystals.slice(0, 8).map((c, i) => ({ id: LEGENDS[i], pos: V(...c.pos), legend: true, tier: tierAt(c.pos[0], c.pos[2]) || 'temple' }));
     for (const L of this.legends) { L.o = this.sprite(L.id, 1.9); L.o.position.copy(L.pos); this.g.add(L.o); const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 32), new THREE.MeshBasicMaterial({ color: 0xff7ac8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(L.pos).add(V(0, 0.05, 0)); this.g.add(ring); L.ring = ring; }
+    // a portal beside every home stone: a ring of light on a free spot a few steps away (step in to travel)
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xb48cff }), discMat = new THREE.MeshBasicMaterial({ color: 0x8a5cff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.portals = [];
+    for (const h of this.homes) {
+      let spot = null;
+      for (const [dx, dz] of [[-3, 0], [3, 0], [0, -3], [0, 3], [-4, 2], [4, -2], [2, 4], [-2, -4]]) {
+        const x = Math.floor(h.pos.x) + dx, z = Math.floor(h.pos.z) + dz, y = standAt(x, h.pos.y + 2, z, 4);
+        if (y > 0 && Math.abs(y - h.pos.y) <= 1.5 && !solid(get(x, y, z)) && !solid(get(x, y + 1, z)) && !solid(get(x, y + 2, z))) { spot = V(x + 0.5, y, z + 0.5); break; }
+      }
+      if (!spot) continue;
+      const g = new THREE.Group(), ring = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.11, 8, 32), ringMat), disc = new THREE.Mesh(new THREE.CircleGeometry(0.9, 32), discMat.clone());
+      g.add(ring, disc); g.position.copy(spot).add(V(0, 1.15, 0)); g.rotation.y = Math.atan2(h.pos.x - spot.x, h.pos.z - spot.z); this.g.add(g);
+      this.portals.push({ id: h.id, home: h, pos: spot, g, disc });
+    }
     this.start = (() => { const h = W.homes.find((x) => x.id === 'h_hearth'); return V(h.pos[0] + 2, h.pos[1], h.pos[2] + 2); })();
     this.P = { x: this.start.x, y: this.start.y, z: this.start.z, vy: 0, ground: true, yaw: 0, safe: [this.start.x, this.start.y, this.start.z] };
     this.cam = { yaw: Math.PI, pitch: 0.55, dist: 13 };
@@ -263,6 +277,10 @@ export class Field {
     }
     // chests near by show (and open when touched); home stones and the legends
     for (const c of this.chests) { const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); c.o.visible = d < 70 && !cb.opened(c.id); if (c.beam) c.beam.visible = !cb.opened(c.id) && d < 260; if (c.o.visible) { c.o.children[1].position.y = 0.66 + Math.sin(t * 3) * 0.03; if (d < 1.3 && Math.abs(c.pos.y - P.y) < 2) cb.chest(c); } }
+    // portals: the disc swirls; stepping in opens the way (once, until the team steps out again)
+    let inside = null;
+    for (const pt of this.portals || []) { pt.disc.material.opacity = 0.4 + Math.sin(performance.now() / 330 + pt.pos.x) * 0.15; pt.disc.rotation.z += dt * 2; if (Math.hypot(pt.pos.x - P.x, pt.pos.z - P.z) < 0.9 && Math.abs(pt.pos.y - P.y) < 1.6) inside = pt; }
+    if (inside && this.inPortal !== inside && cb.portal) cb.portal(inside); this.inPortal = inside;
     for (const h of this.homes) { h.o.rotation.y += dt; if (Math.hypot(h.pos.x - P.x, h.pos.z - P.z) < 1.6 && Math.abs(h.pos.y - P.y) < 2.5) cb.home(h); }
     for (const L of this.legends) { L.o.visible = !cb.beaten(L.id); L.ring.visible = L.o.visible; L.o.position.y = L.pos.y + Math.sin(t * 2) * 0.12; if (L.o.visible && this.cool <= 0 && L.pos.distanceTo(me) < 2.2) { this.cool = 2.5; cb.legend(L); return; } }
   }
