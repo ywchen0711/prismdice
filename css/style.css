@@ -3,7 +3,7 @@
   --N: #b8c4d8; --R: #5ac8ff; --SR: #c77dff; --SSR: #ffc23c; --UR: #ff5ca8; }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1030; color: var(--ink); font-family: Cubic11, 'Microsoft JhengHei', sans-serif; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
-#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
 #ui { position: fixed; inset: 0; pointer-events: none; }
 #ui > * { pointer-events: auto; }
 #fly { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
@@ -98,4 +98,5 @@ body.touching.exploring #touch { display: block; }
 .tbtn { position: absolute; width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; color: #fff; background: rgba(40, 28, 74, 0.55); border: 2px solid rgba(255, 184, 224, 0.6); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 .tbtn.small { width: 58px; height: 58px; font-size: 26px; }
 #tJump { right: calc(24px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
+.tbtn.on { background: rgba(230, 170, 40, 0.75); border-color: #ffe27a; color: #fff6d0; }
 #tRunB { right: calc(118px + env(safe-area-inset-right)); bottom: calc(120px + env(safe-area-inset-bottom)); }

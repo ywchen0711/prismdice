@@ -48,6 +48,9 @@ export class Field {
     this.P = { x: this.start.x, y: this.start.y, z: this.start.z, vy: 0, ground: true, yaw: 0, safe: [this.start.x, this.start.y, this.start.z] };
     this.cam = { yaw: Math.PI, pitch: 0.55, dist: 13 };
     setupInput(this.st.R.domElement);
+    // on a touch screen » switches running (and the high jump) on and off: one thumb cannot hold it and press jump too
+    const rb = document.getElementById('tRunB'); this.runOn = false;
+    if (rb) { rb.removeAttribute('data-k'); rb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.runOn = !this.runOn; rb.classList.toggle('on', this.runOn); }); }
     this.ready = true;
   }
   get pos() { return V(this.P.x, this.P.y, this.P.z); }
@@ -87,7 +90,7 @@ export class Field {
   }
   inWater() { return get(Math.floor(this.P.x), Math.floor(this.P.y + 0.3), Math.floor(this.P.z)) === B.water; }
   move(dt) {
-    const P = this.P, swim = this.inWater(), sp = (swim ? 3.8 : input.held('run') ? 8.5 : 5.8) * dt, mx = input.move.x, mz = input.move.z, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw);
+    const P = this.P, swim = this.inWater(), run = input.held('run') || this.runOn, sp = (swim ? 3.8 : run ? 8.5 : 5.8) * dt, mx = input.move.x, mz = input.move.z, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw);
     const dx = (-mz * sin - mx * cos) * sp, dz = (-mz * cos + mx * sin) * sp, moving = Math.hypot(dx, dz) > 1e-4;
     if (moving) P.yaw = Math.atan2(dx, dz);
     // standing on something: what the jump goes by
@@ -109,7 +112,7 @@ export class Field {
     }
     P.coyote = P.ground || footed ? 0.18 : (P.coyote || 0) - dt; P.jumpBuf = input.pressed('jump') ? 0.25 : (P.jumpBuf || 0) - dt;
     // a jump: two blocks; with run held, a high jump of three
-    if (!swim && P.coyote > 0 && P.jumpBuf > 0 && P.vy <= 0.5) { P.vy = input.held('run') ? 12.8 : 10.6; P.ground = false; P.coyote = 0; P.jumpBuf = 0; }
+    if (!swim && P.coyote > 0 && P.jumpBuf > 0 && P.vy <= 0.5) { P.vy = run ? 12.8 : 10.6; P.ground = false; P.coyote = 0; P.jumpBuf = 0; }
     // an updraught carries you up
     for (const v of this.vents) if (Math.abs(P.x - v.pos.x) < 1.4 && Math.abs(P.z - v.pos.z) < 1.4 && P.y >= v.pos.y - 0.6 && P.y < v.top) { P.vy = Math.max(P.vy, 15); P.ground = false; }
     if (!swim || P.vy > 0) {
@@ -119,9 +122,10 @@ export class Field {
     const here = get(Math.floor(P.x), Math.floor(P.y + 0.2), Math.floor(P.z));
     if (here === B.lava || P.y < -2) { [P.x, P.y, P.z] = P.safe; P.vy = 0; this.onToast && this.onToast('lava'); }
     else if (P.ground && !fluid(get(Math.floor(P.x), Math.floor(P.y - 1), Math.floor(P.z)))) P.safe = [P.x, P.y, P.z];
-    if (moving) { this.trail.unshift(this.pos); this.trail.length = 40; }
+    // the steps the followers walk in: a new one whenever the leader has moved a little, up or down as well as along
+    const last = this.trail[0]; if (!last || last.distanceTo(this.pos) > 0.12) { this.trail.unshift(this.pos); this.trail.length = 40; }
     const t = this.st.t;
-    this.team.forEach((m, i) => { const p = this.trail[Math.min(39, i * 8)]; m.o.position.set(p.x, p.y + (moving && !swim ? Math.abs(Math.sin(t * 12 + i)) * 0.18 : swim ? Math.sin(t * 3 + i) * 0.08 - 0.25 : 0), p.z); });
+    this.team.forEach((m, i) => { const p = i === 0 ? this.pos : this.trail[Math.min(39, i * 8)]; m.o.position.set(p.x, p.y + (moving && !swim ? Math.abs(Math.sin(t * 12 + i)) * 0.18 : swim ? Math.sin(t * 3 + i) * 0.08 - 0.25 : 0), p.z); });
   }
   camera(dt) {
     const c = this.cam; c.yaw += input.look; c.dist = Math.max(4, Math.min(26, c.dist + input.zoom * 1.2)); c.pitch = Math.max(-0.2, Math.min(1.4, c.pitch + input.lookY));
