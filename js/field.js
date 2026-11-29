@@ -70,6 +70,11 @@ export class Field {
     for (const t of this.team) this.g.remove(t.o); this.team = ids.map((id) => ({ id, o: this.sprite(id) }));
     this.trail = Array.from({ length: 40 }, () => this.pos); this.team.forEach((t) => this.g.add(t.o));
   }
+  // a saved place, if it is a real one on this land (an older save's place from the small map is not): stood on the ground there
+  safePlace(a) {
+    if (!Array.isArray(a) || a.length < 3 || !a.every(Number.isFinite) || a[0] < 2 || a[2] < 2 || a[0] > WX - 3 || a[2] > WZ - 3) return null;
+    const y = ground(a[0], a[2]); return V(a[0], Math.max(y, Math.min(WY - 2, a[1])) > y + 3 ? y : Math.max(y, a[1]), a[2]);
+  }
   place(p) { Object.assign(this.P, { x: p.x, y: p.y, z: p.z, vy: 0 }); this.P.safe = [p.x, p.y, p.z]; this.trail = this.trail.map(() => this.pos); this.cool = 1.5; for (const w of this.wild) this.g.remove(w.o); this.wild = []; }
   warpHome(id) { const h = this.homes.find((x) => x.id === id); if (h) this.place(V(h.pos.x + 1.2, h.pos.y, h.pos.z + 1.2)); }
   blocked(x, y, z) {

@@ -6,7 +6,7 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText } from './data.js';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { Field, TIER, tierAt } from './field.js?v=6';
+import { Field, TIER, tierAt } from './field.js?v=7';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=3';
 import { Stage, Die } from './stage.js';
@@ -60,7 +60,7 @@ async function home() {
   if (!world.ready) await buildWorld();
   const team = S.team.map(byUid).filter(Boolean);
   st.clearMons(); st.orbit = false; st.camT = null; st.worldZone = 'meadow'; st.show(true); st.scene.background = new THREE.Color(0x9adcff);
-  if (S.pos && !world.placed) { world.place(new THREE.Vector3(S.pos[0], S.pos[1], S.pos[2])); world.placed = true; }
+  if (!world.placed) { const p = world.safePlace(S.pos); world.place(p || world.start); if (!p) S.pos = null; world.placed = true; }
   world.setTeam(team.map((m) => m.id)); world.paused = tab !== 'world'; world.reg = null;
 }
 // generating the land takes a few seconds the first time
@@ -126,6 +126,7 @@ function mapModal() {
   cv.onclick = (e) => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * cv.width * S4, mz = (e.clientY - r.top) / r.height * cv.height * S4;
     const hm = world.homes.filter((q) => S.homes && S.homes[q.id]).sort((a, b) => Math.hypot(a.pos.x - mx, a.pos.z - mz) - Math.hypot(b.pos.x - mx, b.pos.z - mz))[0];
     if (hm && Math.hypot(hm.pos.x - mx, hm.pos.z - mz) < 40) { world.warpHome(hm.id); sfx('warp'); m.remove(); toast(L(`傳送到 ${hm.name[0]}`, `Travelled to ${hm.name[1]}`)); } };
+  const backB = h('button', 'btn alt', L('🏠 回到爐心村', '🏠 Back to Hearthvale')); backB.style.marginTop = '8px'; backB.onclick = () => { world.place(world.start); sfx('warp'); m.remove(); }; box.append(backB);
   const m = modal(box);
 }
 let auto = false, spd = 1;
