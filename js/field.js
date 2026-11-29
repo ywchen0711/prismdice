@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY } from './pw/world.js';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=19';
-import { foes } from './game.js?v=19';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=22';
+import { foes } from './game.js?v=22';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)

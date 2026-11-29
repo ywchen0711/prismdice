@@ -11,9 +11,9 @@
 // The clock runs in fixed steps from a seed, so the same two teams and the same seed always fight the same fight:
 // two players in a duel each watch it on their own screen and agree on who won.
 import * as THREE from 'three';
-import { MON, ELEMENTS, vsElem, SKILLS, teamSynergy, synVal, COMBOS } from './data.js?v=19';
-import { stats } from './game.js?v=19';
-import { aiOf, defaultAI, RANGED } from './ai.js?v=19';
+import { MON, ELEMENTS, vsElem, SKILLS, teamSynergy, synVal, COMBOS } from './data.js?v=22';
+import { stats } from './game.js?v=22';
+import { aiOf, defaultAI, RANGED } from './ai.js?v=22';
 import { L } from './i18n.js';
 import { sfx } from './audio.js';
 
