@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY } from './pw/world.js';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=25';
-import { foes, bondFoes } from './game.js?v=25';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=26';
+import { foes, bondFoes } from './game.js?v=26';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
@@ -136,6 +136,20 @@ export class Field {
     const y = ground(a[0], a[2]); return V(a[0], Math.max(y, Math.min(WY - 2, a[1])) > y + 3 ? y : Math.max(y, a[1]), a[2]);
   }
   place(p) { Object.assign(this.P, { x: p.x, y: p.y, z: p.z, vy: 0 }); this.P.safe = [p.x, p.y, p.z]; this.trail = this.trail.map(() => this.pos); this.cool = 1.5; for (const w of this.wild) this.g.remove(w.o); this.wild = []; }
+  // the destination set on the map: a beam of light standing over it, seen from far away (null clears it)
+  setMark(x, z) {
+    if (this.mark) { this.g.remove(this.mark.o); this.mark = null; }
+    if (x == null) return;
+    const y = ground(x, z) + 1, o = new THREE.Group(), add = THREE.AdditiveBlending;
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 90, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: 0.35, blending: add, depthWrite: false, side: THREE.DoubleSide }));
+    beam.position.y = 45;
+    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 90, 8, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 0.8, blending: add, depthWrite: false }));
+    core.position.y = 45;
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.25, 32), new THREE.MeshBasicMaterial({ color: 0xffd860, transparent: true, opacity: 0.85, blending: add, depthWrite: false, side: THREE.DoubleSide }));
+    ring.rotation.x = -Math.PI / 2; ring.position.y = 0.08;
+    o.add(beam, core, ring); o.position.set(x, y, z); this.g.add(o);
+    this.mark = { x, z, o, ring, beam };
+  }
   warpHome(id) { const h = this.homes.find((x) => x.id === id); if (h) this.place(V(h.pos.x + 1.2, h.pos.y, h.pos.z + 1.2)); }
   blocked(x, y, z) {
     for (const bx of [Math.floor(x - PW), Math.floor(x + PW)]) for (const bz of [Math.floor(z - PW), Math.floor(z + PW)]) for (let by = Math.floor(y + 0.01); by <= Math.floor(y + PH - 0.01); by++) { const id = get(bx, by, bz); if (solid(id) || id === B.lava) return true; }
@@ -303,6 +317,7 @@ export class Field {
     // chests near by show (and open when touched); home stones and the legends
     for (const c of this.chests) { const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); c.o.visible = d < 70 && !cb.opened(c.id); if (c.beam) c.beam.visible = !cb.opened(c.id) && d < 260; if (c.o.visible) { c.o.children[1].position.y = 0.66 + Math.sin(t * 3) * 0.03; if (d < 1.3 && Math.abs(c.pos.y - P.y) < 2) cb.chest(c); } }
     for (const w of this.wild) if (w.spin) w.spin.rotation.z += dt * 2.5;
+    if (this.mark) { const k = performance.now() / 1000; this.mark.ring.scale.setScalar(1 + Math.sin(k * 3) * 0.15); this.mark.beam.material.opacity = 0.28 + Math.sin(k * 2) * 0.08; }
     // portals: the disc swirls; stepping in opens the way (once, until the team steps out again)
     let inside = null;
     for (const pt of this.portals || []) { pt.disc.material.opacity = 0.4 + Math.sin(performance.now() / 330 + pt.pos.x) * 0.15; pt.disc.rotation.z += dt * 2; if (Math.hypot(pt.pos.x - P.x, pt.pos.z - P.z) < 0.9 && Math.abs(pt.pos.y - P.y) < 1.6) inside = pt; }

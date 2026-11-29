@@ -4,15 +4,15 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=25';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=25';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=25';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=25';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=26';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=26';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=26';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=26';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=25';
-import { fight, REACT, MARK_ICON } from './battle.js?v=25';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=25';
+import { Stage, Die } from './stage.js?v=26';
+import { fight, REACT, MARK_ICON } from './battle.js?v=26';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=26';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -117,7 +117,7 @@ async function startDuel(name, A, B, seed, mirror) {
     if (best) playerCard(best);
   });
 }
-st.onTick = (dt) => { world.update(dt, CB); if (!world.paused && world.ready) { sendPos(performance.now()); if ((world.saveT = (world.saveT || 0) - dt) <= 0) { world.saveT = 5; S.pos = [world.P.x, world.P.y, world.P.z]; } } };
+st.onTick = (dt) => { world.update(dt, CB); paintCompass(); if (!world.paused && world.ready) { sendPos(performance.now()); if ((world.saveT = (world.saveT || 0) - dt) <= 0) { world.saveT = 5; S.pos = [world.P.x, world.P.y, world.P.z]; } } };
 world.onToast = (k) => { if (k === 'lava') toast(L('好燙！回到安全的地方。', 'Hot! Back to safe ground.')); };
 hooks.saved = () => NET.touch(SAVE_KEY);
 window.__pd = { world, st, S, CB };   // (for tests)
@@ -297,13 +297,46 @@ function mapModal() {
   for (const Lg of world.legends) if (!S.legends || !S.legends[Lg.id]) { x.font = '14px sans-serif'; x.fillStyle = '#ff7ac8'; x.fillText('★', Lg.pos.x / S4 - 6, Lg.pos.z / S4 + 5); }
   for (const pl of PLACES) { x.font = '16px sans-serif'; x.globalAlpha = S.visited && S.visited[pl.id] ? 1 : 0.55; x.fillText(pl.icon, pl.at[0] / S4 - 8, pl.at[1] / S4 + 6); x.globalAlpha = 1; }
   dot(world.pos, '#ff4060', 5);
+  // the destination: a gold pin
+  if (S.wp) { const px = S.wp.x / S4, pz = S.wp.z / S4; x.beginPath(); x.moveTo(px, pz); x.lineTo(px - 6, pz - 13); x.arc(px, pz - 14, 6, Math.PI, 0); x.closePath(); x.fillStyle = '#ffd040'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#000'; x.stroke(); x.beginPath(); x.arc(px, pz - 14, 2.2, 0, 7); x.fillStyle = '#7a4a00'; x.fill(); }
   // (the way home first: on a short screen the bottom of the box can be out of sight)
   const backB = h('button', 'btn alt', L('🏠 回到爐心村', '🏠 Back to Hearthvale')); backB.style.cssText = 'float:right;padding:6px 12px;font-size:15px'; backB.onclick = () => { world.place(world.start); sfx('warp'); m.remove(); };
   box.append(backB, h('h2', '', L('世界地圖', 'World map')), cv, h('div', 'small', L('紅點是你；藍點是觸碰過的歸家石（點它傳送）；灰點是還沒去過的；粉紅★是傳說之獸；有「尋寶」特性時會標出附近的寶箱。', 'Red: you. Blue: home stones you have touched (tap one to travel). Grey: not yet. Pink ★: a legendary beast. With a Treasure Nose, nearby chests show.')), h('div', 'small', L('🕳️ 洞穴、🐚 海底、☁️⚙️ 天空：秘境（淡色的還沒發現）。', '🕳️ caves, 🐚 under the sea, ☁️⚙️ in the sky: hidden places (faint ones not yet found).')));
   cv.onclick = (e) => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * cv.width * S4, mz = (e.clientY - r.top) / r.height * cv.height * S4;
     const hm = world.homes.filter((q) => S.homes && S.homes[q.id]).sort((a, b) => Math.hypot(a.pos.x - mx, a.pos.z - mz) - Math.hypot(b.pos.x - mx, b.pos.z - mz))[0];
-    if (hm && Math.hypot(hm.pos.x - mx, hm.pos.z - mz) < 40) { world.warpHome(hm.id); sfx('warp'); m.remove(); toast(L(`傳送到 ${hm.name[0]}`, `Travelled to ${hm.name[1]}`)); } };
+    if (hm && Math.hypot(hm.pos.x - mx, hm.pos.z - mz) < 40) { world.warpHome(hm.id); sfx('warp'); m.remove(); toast(L(`傳送到 ${hm.name[0]}`, `Travelled to ${hm.name[1]}`)); return; }
+    // anywhere else: the destination (tapping the pin again takes it away)
+    if (S.wp && Math.hypot(S.wp.x - mx, S.wp.z - mz) < 30) setWaypoint(null); else setWaypoint(Math.round(mx), Math.round(mz));
+    m.remove(); mapModal(); };
+  box.append(h('div', 'small', L('📍 點地圖上任何地方設定目的地，走路時上方的羅盤會指方向，遠處會有一道光柱。再點一次圖釘取消。', '📍 Tap anywhere on the map to set a destination: the compass at the top points the way, and a beam of light marks it. Tap the pin again to clear it.')));
+  if (S.wp) { const cb = h('button', 'btn alt', L('取消目的地', 'Clear destination')); cb.style.marginTop = '8px'; cb.onclick = () => { setWaypoint(null); m.remove(); mapModal(); }; box.append(cb); }
   const m = modal(box);
+}
+// ---------------------------------------------------------------- the destination and the compass (like the open-world games)
+function setWaypoint(x, z) {
+  if (x == null) { S.wp = null; world.setMark(null); } else { S.wp = { x, z }; world.setMark(x, z); sfx('ok'); }
+  save();
+}
+const compass = h('div', ''); compass.id = 'compass'; document.body.append(compass);
+compass.innerHTML = '<div class="cline"></div>' + ['N', 'E', 'S', 'W'].map((d) => `<b class="cd" data-d="${d}">${d}</b>`).join('') + '<div class="cwp">◆<span></span></div>';
+const DIRS = { N: [0, -1], E: [1, 0], S: [0, 1], W: [-1, 0] };
+// how far round from straight ahead (the camera's view) a direction is: negative left, positive right
+function bearing(dx, dz) { const y = world.cam.yaw, fx = Math.sin(y), fz = Math.cos(y); return Math.atan2(-dx * fz + dz * fx, dx * fx + dz * fz); }
+function paintCompass() {
+  const show = document.body.classList.contains('exploring') && world.ready;
+  compass.style.display = show ? 'block' : 'none'; if (!show) return;
+  const W = compass.clientWidth, at = (a) => W / 2 + (a / (Math.PI / 2)) * (W / 2);
+  for (const e of compass.querySelectorAll('.cd')) { const [dx, dz] = DIRS[e.dataset.d], a = bearing(dx, dz); e.style.display = Math.abs(a) < Math.PI / 2 ? 'block' : 'none'; e.style.left = at(a) + 'px'; }
+  const wp = compass.querySelector('.cwp');
+  if (!S.wp) { wp.style.display = 'none'; return; }
+  // (after a reload the beam goes up again)
+  if (!world.mark) world.setMark(S.wp.x, S.wp.z);
+  const dx = S.wp.x - world.P.x, dz = S.wp.z - world.P.z, d = Math.hypot(dx, dz);
+  if (d < 5) { setWaypoint(null); jingle('crystal'); toast(L('📍 抵達目的地！', '📍 You have arrived!')); return; }
+  const a = bearing(dx, dz), cl = Math.max(-Math.PI / 2, Math.min(Math.PI / 2, a));
+  wp.style.display = 'block'; wp.style.left = at(cl) + 'px'; wp.classList.toggle('edge', cl !== a);
+  wp.firstChild.textContent = cl !== a ? (a < 0 ? '◀' : '▶') : '◆';
+  wp.querySelector('span').textContent = `${Math.round(d)}m`;
 }
 let auto = false, spd = 1;
 // a team's element bonuses and combos as little tags

@@ -117,6 +117,14 @@ body.underwater.exploring #uw { display: block; }
 .tac select { max-width: 70vw; }
 .card .tr.t2 { color: #ffb8e0; }
 /* the medicine shop, the bag and the potions running */
+/* the compass along the top while exploring: the directions and the destination */
+#compass { position: fixed; left: 50%; top: max(58px, calc(env(safe-area-inset-top) + 50px)); transform: translateX(-50%); width: min(440px, 72vw); height: 30px; display: none; pointer-events: none; z-index: 5;
+  background: linear-gradient(90deg, transparent, rgba(10,14,30,.55) 15%, rgba(10,14,30,.55) 85%, transparent); border-radius: 6px; }
+#compass .cline { position: absolute; left: 10%; right: 10%; top: 50%; border-top: 1px solid rgba(255,255,255,.35); }
+#compass .cd { position: absolute; top: 4px; transform: translateX(-50%); color: #fff; font-size: 16px; text-shadow: 0 1px 2px #000; }
+#compass .cd[data-d="N"] { color: #ff7a6a; }
+#compass .cwp { position: absolute; top: 2px; transform: translateX(-50%); color: #ffd040; font-size: 18px; text-shadow: 0 0 6px #000; text-align: center; line-height: 1; }
+#compass .cwp span { display: block; font-size: 11px; color: #fff; margin-top: 2px; }
 .meds { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
 .med { display: flex; gap: 10px; align-items: center; padding: 8px 10px; }
 .med .mt { flex: 1; } .med .mi, .slot .mi { font-size: 30px; }
