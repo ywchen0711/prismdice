@@ -102,3 +102,97 @@ const FIGHT = ['crit', 'first', 'regen', 'counter', 'dodge', 'thorns', 'revive',
 const hashS = (t) => [...t].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
 for (const m of MONSTERS) { const k = THEME[m.id] || FIGHT[hashS(m.id) % FIGHT.length]; m.trait = k; m.tv = Math.round(TRAITS[k].base * RMUL[m.ra]); }
 export const traitText = (m) => `${TRAITS[m.trait].name} +${m.tv}${TRAITS[m.trait].unit}`;
+
+// ---------------------------------------------------------------- two arts for each monster, drawn from its element's four
+// kind: what it does (strike one, a blast round the target, a chain, heal all near, heal the weakest, shields, a boost,
+// drink, leap to the back row, stun); role: attack / heal / help (how its tactics choose when to use it)
+export const SKILLS = bilingual({
+  fire0: { name: ['烈焰衝', 'Flame Rush'], kind: 'aoe', mul: 1.6, r: 1.6, cd: 6, role: 'attack', desc: ['衝撞目標，燒到周圍', 'Rams the target and burns those beside it'] },
+  fire1: { name: ['火球', 'Fireball'], kind: 'single', mul: 2.0, cd: 6, role: 'attack', desc: ['一顆大火球打一隻', 'A big fireball at one foe'] },
+  fire2: { name: ['戰意之火', 'Battle Fire'], kind: 'buff', stat: 'atk', pct: 35, dur: 5, cd: 9, role: 'help', desc: ['自己攻擊 +35%，5 秒', 'Its own attack +35% for 5 s'] },
+  fire3: { name: ['爆炎', 'Blaze Burst'], kind: 'aoe', mul: 1.15, r: 2.6, cd: 8, role: 'attack', desc: ['大範圍爆炸', 'A wide explosion'] },
+  water0: { name: ['潮湧', 'Tidal Surge'], kind: 'single', mul: 1.4, self: 10, cd: 6, role: 'attack', desc: ['打一隻，自己回 10% 生命', 'Strikes one and heals itself 10%'] },
+  water1: { name: ['水幕', 'Water Veil'], kind: 'healAll', pct: 12, r: 5, cd: 8, role: 'heal', desc: ['附近隊友回 12% 生命', 'Heals friends nearby 12%'] },
+  water2: { name: ['泡泡雨', 'Bubble Rain'], kind: 'aoe', mul: 0.95, r: 2.2, cd: 7, role: 'attack', desc: ['範圍攻擊，全部變濕', 'Soaks everything round the target'] },
+  water3: { name: ['漩渦', 'Whirlpool'], kind: 'aoe', mul: 1.3, r: 1.6, stun: 0.6, cd: 8, role: 'attack', desc: ['捲住周圍敵人，暈 0.6 秒', 'Whirls foes round the target, stunned 0.6 s'] },
+  grass0: { name: ['花語', 'Bloom'], kind: 'healAll', pct: 13, r: 4.5, mul: 1.0, cd: 7, role: 'heal', desc: ['附近隊友回 13% 生命，並打目標', 'Heals friends nearby 13% and strikes'] },
+  grass1: { name: ['藤鞭', 'Vine Whip'], kind: 'single', mul: 1.7, cd: 5, role: 'attack', desc: ['用力抽一隻', 'A hard lash at one foe'] },
+  grass2: { name: ['孢子', 'Spores'], kind: 'aoe', mul: 0.8, r: 2.2, stun: 0.9, cd: 9, role: 'attack', desc: ['範圍內敵人睡著 0.9 秒', 'Foes round the target doze 0.9 s'] },
+  grass3: { name: ['光合作用', 'Sunbathe'], kind: 'healOne', pct: 28, cd: 7, role: 'heal', desc: ['血最少的隊友回 28% 生命', 'Heals the weakest friend 28%'] },
+  bolt0: { name: ['連鎖雷', 'Chain Bolt'], kind: 'chain', mul: 1.2, n: 3, cd: 6, role: 'attack', desc: ['跳三隻敵人', 'Jumps through three foes'] },
+  bolt1: { name: ['落雷', 'Thunderstrike'], kind: 'single', mul: 2.0, cd: 6, role: 'attack', desc: ['一道大雷打一隻', 'A great bolt at one foe'] },
+  bolt2: { name: ['電網', 'Shock Net'], kind: 'aoe', mul: 0.9, r: 2, stun: 0.7, cd: 8, role: 'attack', desc: ['範圍麻痺 0.7 秒', 'Paralyses foes round the target 0.7 s'] },
+  bolt3: { name: ['充電', 'Charge Up'], kind: 'buff', stat: 'spd', pct: 45, dur: 5, cd: 9, role: 'help', desc: ['自己速度 +45%，5 秒', 'Its own speed +45% for 5 s'] },
+  ice0: { name: ['冰封', 'Frostbind'], kind: 'aoe', mul: 1.35, r: 1.4, cd: 6, role: 'attack', desc: ['冰住目標附近', 'Freezes round the target'] },
+  ice1: { name: ['冰錐', 'Icicle'], kind: 'single', mul: 1.9, cd: 6, role: 'attack', desc: ['尖冰刺一隻', 'A sharp icicle at one foe'] },
+  ice2: { name: ['寒霧', 'Chill Mist'], kind: 'aoe', mul: 0.75, r: 2.8, cd: 8, role: 'attack', desc: ['大範圍冰冷（變慢）', 'Chills a wide area (slower)'] },
+  ice3: { name: ['冰甲', 'Ice Armour'], kind: 'shield', pct: 18, cd: 9, role: 'help', desc: ['自己和最虛弱的隊友加 18% 護盾', 'An 18% shield on itself and the weakest friend'] },
+  earth0: { name: ['岩盾', 'Rock Guard'], kind: 'taunt', pct: 20, mul: 1.0, cd: 7, role: 'help', desc: ['嘲諷附近敵人，自己加 20% 護盾', 'Taunts foes nearby and shields itself 20%'] },
+  earth1: { name: ['地震', 'Quake'], kind: 'aoe', mul: 1.05, r: 3, cd: 8, role: 'attack', desc: ['大範圍震地', 'Shakes a wide area'] },
+  earth2: { name: ['落石', 'Rockfall'], kind: 'single', mul: 1.85, cd: 6, role: 'attack', desc: ['大石頭砸一隻', 'A boulder on one foe'] },
+  earth3: { name: ['大地守護', 'Earth Ward'], kind: 'shieldAll', pct: 11, cd: 10, role: 'help', desc: ['全隊加 11% 護盾', 'An 11% shield on the whole team'] },
+  light0: { name: ['聖光', 'Holy Light'], kind: 'healOne', pct: 20, mul: 1.2, cd: 6, role: 'heal', desc: ['最虛弱的隊友回 20%，並打目標', 'Heals the weakest friend 20% and strikes'] },
+  light1: { name: ['審判', 'Judgement'], kind: 'single', mul: 2.0, cd: 6, role: 'attack', desc: ['光柱打一隻', 'A pillar of light on one foe'] },
+  light2: { name: ['祝福', 'Blessing'], kind: 'buff', stat: 'atk', pct: 20, dur: 5, all: true, cd: 10, role: 'help', desc: ['全隊攻擊 +20%，5 秒', 'The whole team: attack +20% for 5 s'] },
+  light3: { name: ['光環', 'Halo'], kind: 'healAll', pct: 10, r: 6, cd: 8, role: 'heal', desc: ['大範圍隊友回 10%', 'Heals friends in a wide ring 10%'] },
+  dark0: { name: ['噬影', 'Shadow Bite'], kind: 'single', mul: 1.5, self: 8, cd: 6, role: 'attack', desc: ['咬一隻，自己回 8%', 'Bites one and heals itself 8%'] },
+  dark1: { name: ['暗影突襲', 'Shadow Leap'], kind: 'leap', mul: 1.7, cd: 7, role: 'attack', desc: ['瞬間跳到後排敵人身邊攻擊', 'Leaps to a foe in the back row and strikes'] },
+  dark2: { name: ['詛咒', 'Hex'], kind: 'aoe', mul: 0.9, r: 2.2, cd: 8, role: 'attack', desc: ['範圍詛咒（被治療減半）', 'Curses round the target (healing halved)'] },
+  dark3: { name: ['恐懼', 'Dread'], kind: 'single', mul: 1.1, stun: 1.3, cd: 9, role: 'attack', desc: ['嚇住一隻 1.3 秒', 'Frightens one foe stiff for 1.3 s'] },
+}, ['name', 'desc']);
+for (const m of MONSTERS) { const a = hashS(m.id + 'a') % 4; let b = hashS(m.id + 'b') % 3; if (b >= a) b++; m.skills = [m.el + a, m.el + b]; }
+
+// ---------------------------------------------------------------- the second trait: how it helps a team, strongest on the plainest monsters
+// resonance counts as two of its element for the team's element bonus; kin raises friends of its element; catalyst
+// makes its reactions hit harder; marker leaves marks with plain blows; partner works with one other element; unity
+// raises the team's health. (On an N it is half again as strong as on an SSR.)
+export const TRAITS2 = bilingual({
+  resonance: { name: ['共鳴', 'Resonance'], desc: ['隊伍屬性加成時，這隻算兩隻', 'Counts as two of its element for the team bonus'], base: 0, unit: '' },
+  kin: { name: ['同族', 'Kinship'], desc: ['同屬性隊友（含自己）攻擊提高', 'Raises the attack of every friend of its element (itself too)'], base: 9, unit: '%' },
+  catalyst: { name: ['催化', 'Catalyst'], desc: ['自己引發的元素反應傷害提高', 'Its own elemental reactions hit harder'], base: 30, unit: '%' },
+  marker: { name: ['印記', 'Marker'], desc: ['普通攻擊有機會留下屬性標記', 'Plain blows may leave its element mark'], base: 35, unit: '%' },
+  partner: { name: ['搭檔', 'Partner'], desc: ['隊伍裡有搭檔屬性時，自己和那些隊友攻擊、防禦提高', 'With its partner element in the team, it and those friends gain attack and defence'], base: 12, unit: '%' },
+  heart: { name: ['團結', 'Unity'], desc: ['全隊生命提高', 'Raises the whole team health'], base: 6, unit: '%' },
+}, ['name', 'desc']);
+const R2 = { N: 1.5, R: 1.3, SR: 1.15, SSR: 1, UR: 1 };
+const MARKS_OF = { water: 'wet', fire: 'burn', ice: 'chill', light: 'holy', dark: 'curse' };
+// the partner element: one that sets off a reaction with its own
+const PARTNER = { fire: ['grass', 'water', 'ice'], water: ['bolt', 'ice', 'fire'], grass: ['fire'], bolt: ['water'], ice: ['earth', 'water', 'fire'], earth: ['ice'], light: ['dark'], dark: ['light'] };
+for (const m of MONSTERS) {
+  const pool = ['kin', 'catalyst', 'partner', 'heart', MARKS_OF[m.el] ? 'marker' : 'kin'];
+  if (m.ra === 'N' || m.ra === 'R') pool.push('resonance', 'resonance');
+  const k = pool[hashS(m.id + '2') % pool.length]; m.trait2 = k; m.tv2 = Math.round(TRAITS2[k].base * R2[m.ra]);
+  if (k === 'partner') { const P = PARTNER[m.el]; m.pe = P[hashS(m.id + 'p') % P.length]; }
+}
+export const trait2Text = (m) => TRAITS2[m.trait2].name + (m.trait2 === 'resonance' ? ' ' + ELEMENTS[m.el].icon + '×2' : m.trait2 === 'partner' ? ' ' + ELEMENTS[m.pe].icon + ' +' + m.tv2 + '%' : ' +' + m.tv2 + TRAITS2[m.trait2].unit);
+
+// ---------------------------------------------------------------- the team's element bonus: two, three, four of an element
+// (a resonant monster counts twice), and a combo for each pair of elements that sets off a reaction together
+export const SYNERGY = bilingual({
+  fire: { name: ['烈焰', 'Inferno'], tiers: [10, 20, 35], desc: ['攻擊 +{v}%；3 隻起普攻會燃燒', 'Attack +{v}%; from 3, plain blows burn'] },
+  water: { name: ['潮汐', 'Tide'], tiers: [20, 35, 55], desc: ['受到治療 +{v}%；3 隻起普攻會弄濕', 'Healing received +{v}%; from 3, plain blows soak'] },
+  grass: { name: ['森林', 'Grove'], tiers: [1.5, 2.5, 4], desc: ['全隊每 2 秒回 {v}% 生命', 'The team heals {v}% every 2 s'] },
+  bolt: { name: ['雷霆', 'Thunder'], tiers: [10, 20, 35], desc: ['全隊速度 +{v}%；3 隻起連鎖多跳一隻；4 隻普攻也會連鎖', 'Team speed +{v}%; from 3 chains jump once more; at 4 plain blows chain too'] },
+  ice: { name: ['冰河', 'Glacier'], tiers: [0, 12, 22], desc: ['冰屬性攻擊會冰冷；冰凍機率 {v}%', 'Ice blows chill; freeze chance {v}%'] },
+  earth: { name: ['山岳', 'Mountain'], tiers: [15, 30, 50], desc: ['全隊防禦 +{v}%，開戰時護盾', 'Team defence +{v}% and a shield at the start'] },
+  light: { name: ['聖輝', 'Radiance'], tiers: [10, 20, 32], desc: ['全隊生命 +{v}%', 'Team health +{v}%'] },
+  dark: { name: ['暗夜', 'Nightfall'], tiers: [6, 12, 20], desc: ['全隊造成傷害時吸血 {v}%', 'The team drains {v}% of damage dealt'] },
+}, ['name', 'desc']);
+// combos: an element that leaves a mark and one that sets it off, both in the team: that reaction +40%
+export const COMBOS = bilingual({
+  storm: { name: ['雷雨', 'Thunderstorm'], els: ['water', 'bolt'], react: 'Shock' },
+  glacier: { name: ['冰川', 'Icefall'], els: ['water', 'ice'], react: 'Freeze' },
+  steam: { name: ['蒸氣', 'Steam'], els: ['water', 'fire'], react: 'Boil' },
+  shatter: { name: ['碎岩', 'Shatterstone'], els: ['ice', 'earth'], react: 'Shatter' },
+  thaw: { name: ['冰火', 'Fire and Ice'], els: ['ice', 'fire'], react: 'Melt' },
+  wildfire: { name: ['燎原', 'Wildfire'], els: ['fire', 'grass'], react: 'Wildfire' },
+  twilight: { name: ['晝夜', 'Dusk and Dawn'], els: ['light', 'dark'], react: 'Eclipse' },
+}, ['name']);
+export function teamSynergy(ids) {
+  const n = {}, distinct = new Set();
+  for (const id of ids) { const B = MON[id]; if (!B) continue; distinct.add(B.el); n[B.el] = (n[B.el] || 0) + (B.trait2 === 'resonance' ? 2 : 1); }
+  const tier = {}; for (const [el, c] of Object.entries(n)) tier[el] = c >= 4 ? 3 : c >= 3 ? 2 : c >= 2 ? 1 : 0;
+  const combos = Object.entries(COMBOS).filter(([, c]) => c.els.every((e) => distinct.has(e))).map(([k]) => k);
+  return { n, tier, combos, rainbow: distinct.size >= 5 };
+}
+export const synVal = (el, t) => (t ? SYNERGY[el].tiers[t - 1] : 0);

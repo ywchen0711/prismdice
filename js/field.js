@@ -7,8 +7,8 @@
 import * as THREE from 'three';
 import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY } from './pw/world.js';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js';
-import { foes } from './game.js';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=19';
+import { foes } from './game.js?v=19';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
@@ -211,21 +211,32 @@ export class Field {
       const sp = this.sprite(MON[p.m] ? p.m : 'embling'), tag = this.nameTag(p.n || '?'); this.g.add(sp, tag);
       o = { sp, tag, mid: p.m, pos: V(p.x, p.y, p.z), to: V(p.x, p.y, p.z) }; this.others.set(p.id, o);
     }
-    o.to.set(p.x, p.y, p.z); o.seen = performance.now(); o.name = p.n;
+    o.to.set(p.x, p.y, p.z); o.seen = performance.now(); o.name = p.n; if (p.t) o.team = p.t;
     if (o.tag.userData.n !== p.n) { this.g.remove(o.tag); o.tag = this.nameTag(p.n || '?'); this.g.add(o.tag); }
   }
-  gone(id) { const o = this.others && this.others.get(id); if (o) { this.g.remove(o.sp); this.g.remove(o.tag); this.others.delete(id); } }
+  gone(id) { const o = this.others && this.others.get(id); if (o) { this.g.remove(o.sp); this.g.remove(o.tag); if (o.bub) this.g.remove(o.bub); this.others.delete(id); } }
+  // a greeting: a big emoji over the head for a few seconds ('me': over my own leader)
+  emote(id, e) {
+    const holder = id === 'me' ? this : this.others && this.others.get(id); if (!holder) return;
+    if (holder.bub) this.g.remove(holder.bub);
+    const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.font = '96px "Segoe UI Emoji", "Apple Color Emoji", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(e, 64, 70);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.set(0.9, 0.9, 1); sp.renderOrder = 6;
+    holder.bub = sp; holder.bubUntil = performance.now() + 3500; this.g.add(sp);
+  }
   nameTag(n) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = 'bold 30px "Microsoft JhengHei", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = 'rgba(40,28,74,0.75)'; const w = Math.min(250, x.measureText(n).width + 24); x.beginPath(); x.roundRect(128 - w / 2, 10, w, 44, 14); x.fill(); x.fillStyle = '#ffe27a'; x.fillText(n, 128, 33);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.set(2, 0.5, 1); sp.renderOrder = 5; sp.userData.n = n; return sp;
   }
   moveOthers(dt) {
-    if (!this.others) return; const now = performance.now();
+    const now = performance.now();
+    if (this.bub) { if (now > this.bubUntil || !this.team[0]) { this.g.remove(this.bub); this.bub = null; } else { const p = this.team[0].o.position; this.bub.position.set(p.x, p.y + this.team[0].o.userData.s + 0.7, p.z); } }
+    if (!this.others) return;
     for (const [id, o] of this.others) {
       if (now - o.seen > 10000) { this.gone(id); continue; }
       o.pos.lerp(o.to, Math.min(1, dt * 8)); o.sp.position.copy(o.pos); o.tag.position.set(o.pos.x, o.pos.y + o.sp.userData.s + 0.45, o.pos.z);
       const far = o.pos.distanceTo(this.pos) > 110; o.sp.visible = o.tag.visible = !far;
+      if (o.bub) { if (now > o.bubUntil) { this.g.remove(o.bub); o.bub = null; } else o.bub.position.set(o.pos.x, o.pos.y + o.sp.userData.s + 1.05, o.pos.z); }
     }
   }
   update(dt, cb) {

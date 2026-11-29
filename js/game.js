@@ -1,7 +1,7 @@
 // The tamer's state and the rules that change it: coins, the monsters owned (each with its level, experience and
-// stars), the team of three, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
+// stars), the team of five, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
 // training, selling, the rewards of a fight. Saved in the browser.
-import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity } from './data.js';
+import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity } from './data.js?v=19';
 
 const KEY = 'prismdice-save-v1';
 export const S = { earned: 0, visited: { meadow: 1 }, pos: null, coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
@@ -13,6 +13,7 @@ export const hasSave = () => { try { return !!localStorage.getItem(KEY); } catch
 export function reset() { try { localStorage.removeItem(KEY); } catch (e) { /* */ } location.reload(); }
 
 // ---------------------------------------------------------------- a monster's numbers
+export const TEAM = 5;   // (monsters on a side)
 export const xpNeed = (lv) => Math.round(18 * Math.pow(lv, 1.55));
 export function stats(m) {
   const B = MON[m.id], k = (1 + 0.085 * (m.lv - 1)) * (1 + 0.12 * (m.star || 0));
@@ -36,7 +37,7 @@ export function gain(id, lv = 1) {
     const c = RARITY[ra].spare; S.coins += c; return { kind: 'coins', coins: c, mon: have };
   }
   const m = { uid: S.uid++, id, lv, xp: 0, star: 0 }; S.mons.push(m);
-  if (S.team.length < 3) S.team.push(m.uid);
+  if (S.team.length < TEAM) S.team.push(m.uid);
   return { kind: 'new', mon: m };
 }
 
@@ -82,20 +83,23 @@ export function sell(m) {
 }
 export function toggleTeam(m) {
   if (S.team.includes(m.uid)) { if (S.team.length > 1) S.team = S.team.filter((u) => u !== m.uid); }
-  else if (S.team.length < 3) S.team.push(m.uid); else { S.team.shift(); S.team.push(m.uid); }
+  else if (S.team.length < TEAM) S.team.push(m.uid); else { S.team.shift(); S.team.push(m.uid); }
   save();
 }
 
 // ---------------------------------------------------------------- fights
-// the foes of a land's stage: three (the tenth stage its master, one rank rarer, with two attendants)
+// the foes of a land's stage: five monsters just like the tamer's (same numbers, same arts, same traits), their levels
+// set by the land; a pack keeps to one or two of the land's elements, so it has team bonuses of its own (the tenth
+// stage: its master, one rank rarer, in the middle)
 export function foes(zone, stage) {
   const Z = ZONES[zone], lv = Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * ((stage - 1) / (STAGES - 1))), out = [];
-  const pool = (ra) => MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el));
-  const n = zone === 'meadow' ? (stage === 1 ? 1 : stage <= 4 ? 2 : 3) : 3;   // (the first fights gentler: one foe, then two)
+  const main = pick(Z.els), second = pick(Z.els), pool = (ra, el) => MONSTERS.filter((m) => m.ra === ra && m.el === el);
+  const n = zone === 'meadow' ? (stage === 1 ? 1 : stage <= 3 ? 2 : stage <= 5 ? 3 : stage <= 7 ? 4 : 5) : TEAM;   // (the first fights gentler)
   for (let i = 0; i < n; i++) {
-    let ra; if (stage === STAGES && i === 1) ra = Z.boss; else { let r = Math.random() * 100; ra = 'N'; for (let k = 0; k < 5; k++) { r -= Z.ra[k]; if (r < 0) { ra = RARITIES[k]; break; } } }
-    const p = pool(ra).length ? pool(ra) : byRarity(ra), m = pick(p);
-    out.push({ uid: -1 - i, id: m.id, lv: Math.max(1, lv + (stage === STAGES && i === 1 ? 2 : Math.floor(Math.random() * 3) - 1)), star: 0, boss: stage === STAGES && i === 1 });
+    const boss = stage === STAGES && i === 2;
+    let ra; if (boss) ra = Z.boss; else { let r = Math.random() * 100; ra = 'N'; for (let k = 0; k < 5; k++) { r -= Z.ra[k]; if (r < 0) { ra = RARITIES[k]; break; } } }
+    const el = Math.random() < 0.5 ? main : Math.random() < 0.6 ? second : pick(Z.els), p = pool(ra, el).length ? pool(ra, el) : MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), m = pick(p.length ? p : byRarity(ra));
+    out.push({ uid: -1 - i, id: m.id, lv: Math.max(1, lv + (boss ? 2 : Math.floor(Math.random() * 3) - 1)), star: 0, boss });
   }
   return out;
 }

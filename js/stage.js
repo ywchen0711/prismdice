@@ -2,7 +2,7 @@
 // ice, crystals, temple pillars, the abyss), the monsters standing on it as their paintings (bobbing as they breathe,
 // lunging to strike, flinching, fainting), bursts of each element, and the dice that tumble onto it.
 import * as THREE from 'three';
-import { ZONES, MON, ELEMENTS, art } from './data.js';
+import { ZONES, MON, ELEMENTS, art } from './data.js?v=19';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ease = (k) => k * k * (3 - 2 * k);
@@ -17,7 +17,7 @@ export class Stage {
     this.scene = new THREE.Scene(); this.cam = new THREE.PerspectiveCamera(38, 1, 0.1, 200);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x6a6a8a, 1.25); this.scene.add(this.hemi);
     const sun = (this.sun = new THREE.DirectionalLight(0xfff2dc, 1.7)); sun.position.set(-6, 12, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-    Object.assign(sun.shadow.camera, { left: -12, right: 12, top: 12, bottom: -12 }); this.scene.add(sun);
+    Object.assign(sun.shadow.camera, { left: -16, right: 16, top: 16, bottom: -16 }); this.scene.add(sun);
     this.land = new THREE.Group(); this.scene.add(this.land); this.mons = []; this.fx = []; this.tw = []; this.t = 0; this.camT = null;
     this.clock = new THREE.Clock(); addEventListener('resize', () => this.resize()); this.resize();
     const loop = () => { requestAnimationFrame(loop); const dt = Math.min(0.05, this.clock.getDelta()); this.tick(dt); this.R.render(this.scene, this.cam); }; loop();
@@ -30,11 +30,11 @@ export class Stage {
     this.land.visible = true; if (this.worldG) this.worldG.visible = false;
     if (this.zid === zid) return; this.zid = zid;
     const Z = ZONES[zid], G = this.land; for (const o of [...G.children]) G.remove(o);
-    this.scene.background = new THREE.Color(Z.sky); this.scene.fog = new THREE.Fog(Z.sky, 18, 46);
+    this.scene.background = new THREE.Color(Z.sky); this.scene.fog = new THREE.Fog(Z.sky, 45, 110);
     const dark = zid === 'mine' || zid === 'abyss'; this.hemi.intensity = dark ? 0.9 : 1.25; this.sun.intensity = dark ? 0.9 : 1.7;
     const r = rnd(zid.length * 977 + zid.charCodeAt(0)), box = new THREE.BoxGeometry(1, 1, 1);
     const top = new THREE.MeshLambertMaterial({ color: Z.ground[0] }), side = new THREE.MeshLambertMaterial({ color: Z.ground[1] });
-    const W = 22, D = 14, cells = [];
+    const W = 26, D = 17, cells = [];
     for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
       const dx = (x - W / 2 + 0.5) / (W / 2), dz = (z - D / 2 + 0.5) / (D / 2), rr = dx * dx + dz * dz;
       if (rr > 1.05 + r() * 0.12) continue;
@@ -45,7 +45,7 @@ export class Stage {
     let k = 0; cells.forEach(([x, h, z, deep], i) => { M.makeTranslation(x, h - 0.5, z); mTop.setMatrixAt(i, M); for (let d = 1; d <= deep; d++) { M.makeTranslation(x, h - 0.5 - d, z); mSide.setMatrixAt(k++, M); } });
     mTop.receiveShadow = true; mSide.receiveShadow = true; G.add(mTop, mSide);
     // the land's own things, kept off the middle where the fight is
-    const spots = cells.filter(([x, h, z]) => h === 0 && (Math.abs(x) > 5.5 || z < -3.5) && Math.abs(z) < 6);
+    const spots = cells.filter(([x, h, z]) => h === 0 && (Math.abs(x) > 9.6 || z < -5.8) && Math.abs(z) < 7.5);
     const put = (fn, n) => { for (let i = 0; i < n && spots.length; i++) { const [x, , z] = spots.splice(Math.floor(r() * spots.length), 1)[0]; const o = fn(r); o.position.set(x, 0, z); o.rotation.y = Math.floor(r() * 4) * Math.PI / 2; G.add(o); } };
     put((rr) => DECO[Z.deco](rr), 14); put((rr) => DECO.small(rr, Z), 18);
     // motes in the air

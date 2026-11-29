@@ -115,3 +115,11 @@ body.wet #tDive { display: grid; }
 body.underwater.exploring #uw { display: block; }
 .hpb .mk { font-size: 13px; min-height: 15px; letter-spacing: 1px; }
 .tac select { max-width: 70vw; }
+.card .tr.t2 { color: #ffb8e0; }
+.syn { display: inline-block; margin: 2px 3px; padding: 2px 8px; border-radius: 9px; font-size: 13px; background: rgba(20, 12, 40, 0.75); border: 1.5px solid var(--c, #ffd23c); color: #fff; }
+.syn.combo { --c: #ffd23c; color: #ffe27a; }
+.synrow { position: absolute; left: 0; right: 0; top: calc(max(12px, env(safe-area-inset-top)) + 44px); display: flex; justify-content: space-between; padding: 0 12px; pointer-events: none; }
+.synrow > div { max-width: 46%; }
+.synrow > div:last-child { text-align: right; }
+.synp { padding: 10px 14px; margin: 8px 0; line-height: 1.6; }
+.synp .off { opacity: 0.55; }

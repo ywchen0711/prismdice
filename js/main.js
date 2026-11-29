@@ -4,14 +4,14 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText } from './data.js';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=18';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=19';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=19';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=19';
 import { REGIONS } from './pw/world.js';
-import * as NET from './online.js?v=4';
-import { Stage, Die } from './stage.js';
-import { fight, ARTS, REACT, MARK_ICON } from './battle.js?v=17';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=17';
+import * as NET from './online.js?v=5';
+import { Stage, Die } from './stage.js?v=19';
+import { fight, REACT, MARK_ICON } from './battle.js?v=19';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=19';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -23,11 +23,98 @@ const CB = {
   chest: (c) => openChest(c), home: (h) => touchHome(h), legend: (L) => meetLegend(L),
 };
 // the others, live: where I am goes out a few times a second while I move (and now and then when I stand still)
-let live = null, sentAt = 0, lastSent = null;
-async function goLive() { if (live || !NET.online() || !world.ready) return; live = await NET.joinWorld((p) => world.other(p), (id) => world.gone(id)); }
+let live = null, sentAt = 0, lastSent = null, teamAt = 0;
 function sendPos(now) {
   if (!live || !world.ready) return; const P = world.P, lead = byUid(S.team[0]), moved = !lastSent || Math.hypot(P.x - lastSent[0], P.y - lastSent[1], P.z - lastSent[2]) > 0.15;
-  if ((moved && now - sentAt > 150) || now - sentAt > 3000) { sentAt = now; lastSent = [P.x, P.y, P.z]; live.send({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), m: lead ? lead.id : 'embling', n: (NET.myName() || L('無名馴獸師', 'Nameless tamer')).slice(0, 16) }); }
+  if ((moved && now - sentAt > 150) || now - sentAt > 3000) { sentAt = now; lastSent = [P.x, P.y, P.z]; const t = now - teamAt > 3000 ? myTeamMsg() : undefined; if (t) teamAt = now; live.send({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), m: lead ? lead.id : 'embling', n: (NET.myName() || L('無名馴獸師', 'Nameless tamer')).slice(0, 16), t }); }
+}
+// ---------------------------------------------------------------- the others: greetings and duels
+const EMOTES = ['👋', '❤️', '😄', '😮', '👍', '🙏', '😤', '🎉'];
+const myTeamMsg = () => S.team.map(byUid).filter(Boolean).map((m) => ({ id: m.id, lv: m.lv, star: m.star || 0, ai: aiOf(m) }));
+const nameOf = (p) => String((p && p.n) || L('無名馴獸師', 'Nameless tamer')).slice(0, 16);
+// a team sent by another player, made safe: known monsters, levels and stars within their limits, known tactics only
+function cleanTeam(t) {
+  if (!Array.isArray(t)) return [];
+  return t.slice(0, TEAM).filter((m) => m && MON[m.id]).map((m, i) => {
+    const ra = MON[m.id].ra, ai = {};
+    for (const [k, O] of Object.entries(OPTS)) if (m.ai && Object.keys(O.opts).includes(String(m.ai[k]))) ai[k] = k === 'retreat' ? +m.ai[k] : m.ai[k];
+    return { uid: -1 - i, id: m.id, lv: Math.max(1, Math.min(RARITY[ra].cap, m.lv | 0)), star: Math.max(0, Math.min(RARITY[ra].stars, m.star | 0)), ai };
+  });
+}
+let duel = null;   // (a challenge I sent, waiting for its answer)
+const handlers = {
+  pos: (p) => world.other(p), leave: (id) => world.gone(id),
+  emote: (p) => { if (EMOTES.includes(p.e)) world.emote(p.id, p.e); },
+  duel: (p) => incoming(p),
+  duelok: (p) => { if (!duel || duel.to !== p.id) return; const d = duel; duel = null; clearTimeout(d.timer); startDuel(nameOf(p), d.team, cleanTeam(p.team), p.seed >>> 0, false); },
+  duelno: (p) => { if (!duel || duel.to !== p.id) return; clearTimeout(duel.timer); duel = null; toast(p.why === 'busy' ? L('對方正忙（戰鬥中）', 'They are busy (in a fight)') : L('對方婉拒了挑戰', 'They declined')); },
+};
+async function goLive() { if (live || !NET.online() || !world.ready) return; live = await NET.joinWorld(handlers); }
+function sendEmote(e) { if (!live) return; live.emit('emote', { e }); world.emote('me', e); sfx('cursor'); }
+const teamStrip = (team) => h('div', 'row', team.map((m) => `<div style="text-align:center;width:62px"><img src="${art(m.id)}" style="width:52px;height:52px;object-fit:contain"><div class="small">${ELEMENTS[MON[m.id].el].icon} Lv${m.lv}</div></div>`).join(''));
+const emoteRow = () => { const r = h('div', 'row'); for (const e of EMOTES) { const b = h('button', 'btn alt', e); b.style.cssText = 'font-size:22px;padding:4px 10px;min-width:0'; b.onclick = () => sendEmote(e); r.append(b); } return r; };
+// another player's card: their team and its bonds, a greeting, a challenge
+function playerCard(id) {
+  const o = world.others && world.others.get(id); if (!o) return;
+  const team = cleanTeam(o.team || []), box = h('div', '', `<h2>👤 ${esc(o.name || '?')}</h2>`);
+  box.append(team.length ? teamStrip(team) : h('div', 'small', L('（還看不到隊伍，等一下再看）', '(their team has not come through yet)')));
+  if (team.length) box.append(synPanel(team.map((m) => m.id)));
+  const ch = h('button', 'btn gold', '⚔️ ' + L('挑戰對戰', 'Challenge to a duel')); ch.onclick = () => { mm.remove(); challenge(id); };
+  box.append(h('div', 'small', L('打招呼（所有人都看得到）：', 'Say hi (everyone sees it):')), emoteRow(), h('div', '', '<br>'), ch);
+  const mm = modal(box);
+}
+function challenge(id) {
+  if (!live || busy) return; const o = world.others && world.others.get(id); if (!o) return;
+  const team = cleanTeam(myTeamMsg()); if (!team.length) { toast(L('先組好隊伍吧！', 'Make a team first!')); return; }
+  if (duel) clearTimeout(duel.timer);
+  duel = { to: id, team, timer: setTimeout(() => { if (duel && duel.to === id) { duel = null; toast(L('對方沒有回應', 'No answer')); } }, 20000) };
+  live.emit('duel', { to: id, n: NET.myName(), team: myTeamMsg() });
+  toast(L(`向 ${esc(o.name || '?')} 發出挑戰，等待回應…`, `Challenged ${esc(o.name || '?')}; waiting…`));
+}
+// a challenge from someone: their team shown, accept or decline (declined by itself after 15 s, or at once if busy)
+function incoming(p) {
+  if (busy || document.getElementById('duelask')) { live.emit('duelno', { to: p.id, why: 'busy' }); return; }
+  const their = cleanTeam(p.team); if (!their.length) return;
+  const box = h('div', ''); box.id = 'duelask';
+  box.append(h('h2', '', '⚔️ ' + L('對戰邀請', 'A challenge!')), h('div', '', esc(nameOf(p)) + L(' 向你挑戰！', ' challenges you!')), teamStrip(their), synPanel(their.map((m) => m.id)));
+  const row = h('div', 'row'), yes = h('button', 'btn', L('接受', 'Accept')), no = h('button', 'btn alt', L('拒絕', 'Decline') + ' (15)');
+  let left = 15, done = false; const tick = setInterval(() => { left--; no.textContent = L('拒絕', 'Decline') + ` (${left})`; if (left <= 0) answer(false); }, 1000);
+  const answer = (ok) => {
+    if (done) return; done = true; clearInterval(tick); mm.remove();
+    const team = cleanTeam(myTeamMsg()); if (!ok || !team.length || busy) { live.emit('duelno', { to: p.id }); return; }
+    const seed = Math.floor(Math.random() * 2 ** 31); live.emit('duelok', { to: p.id, seed, team: myTeamMsg(), n: NET.myName() });
+    startDuel(nameOf(p), their, team, seed, true);
+  };
+  yes.onclick = () => answer(true); no.onclick = () => answer(false);
+  row.append(yes, no); row.style.marginTop = '10px'; box.append(row); const mm = modal(box); initAudio(); sfx('encounter');
+}
+// the duel itself: the challenger's team is always side one and the defender watches from the other side, so with the
+// same seed both screens show the same fight; the winner gets coins (the first five wins a day)
+async function startDuel(name, A, B, seed, mirror) {
+  if (busy) return; tab = 'world';
+  const won = await battle(S.zone || 'meadow', `⚔️ ${L('對戰', 'Duel')} · ${esc(name)}`, A, B, { seed, mirror, pvp: true, music: 'boss' });
+  const today = new Date().toISOString().slice(0, 10); S.pvp = S.pvp || { w: 0, l: 0, day: today, paid: 0 }; if (S.pvp.day !== today) { S.pvp.day = today; S.pvp.paid = 0; }
+  let coins = 0;
+  if (won) { S.pvp.w++; if (S.pvp.paid < 5) { S.pvp.paid++; coins = Math.round(25 * (mirror ? A : B).reduce((a, m) => a + m.lv, 0)); S.coins += coins; S.earned = (S.earned || 0) + coins; } } else S.pvp.l++;
+  save(); jingle(won ? 'victory' : 'gameover');
+  const res = h('div', 'panel', `<div class="t">${won ? L('對戰勝利！', 'Duel won!') : L('對戰落敗…', 'Duel lost…')}</div>` + (coins ? `<div class="c">🪙 +${fmt(coins)}</div>` : won ? `<div class="small">${L('今天的對戰獎金已經領完了', 'No more duel prizes today')}</div>` : '')
+    + `<div class="small">${L('戰績', 'Record')} ${S.pvp.w}${L('勝', 'W')} ${S.pvp.l}${L('敗', 'L')}</div>`);
+  res.id = 'result'; ui.append(res);
+  const row = h('div', 'row'); row.style.justifyContent = 'center'; row.style.marginTop = '12px';
+  const back = h('button', 'btn', L('回到地圖', 'Back to the land')); back.onclick = () => { busy = false; fly.innerHTML = ''; home(); render(); };
+  row.append(back); res.append(row);
+}
+// tapping another player on the land (near their picture or name): their card
+{
+  const cv = st.R.domElement; let down = null;
+  cv.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY, performance.now()]; });
+  cv.addEventListener('pointerup', (e) => {
+    if (!down || busy || tab !== 'world' || !world.others || !world.others.size) return; const [x0, y0, t0] = down; down = null;
+    if (Math.hypot(e.clientX - x0, e.clientY - y0) > 12 || performance.now() - t0 > 600) return;
+    let best = null, bd = 56;
+    for (const [id, o] of world.others) { if (!o.sp.visible) continue; for (const y of [0.4, o.sp.userData.s + 0.45]) { const p = st.screen(o.pos.clone().add(new THREE.Vector3(0, y, 0))), dd = Math.hypot(p.x - e.clientX, p.y - e.clientY); if (dd < bd) { bd = dd; best = id; } } }
+    if (best) playerCard(best);
+  });
 }
 st.onTick = (dt) => { world.update(dt, CB); if (!world.paused && world.ready) { sendPos(performance.now()); if ((world.saveT = (world.saveT || 0) - dt) <= 0) { world.saveT = 5; S.pos = [world.P.x, world.P.y, world.P.z]; } } };
 world.onToast = (k) => { if (k === 'lava') toast(L('好燙！回到安全的地方。', 'Hot! Back to safe ground.')); };
@@ -58,7 +145,7 @@ function toast(t) { const e = h('div', 'panel toast', t); ui.append(e); setTimeo
 const nick = (B, m) => (m && m.nick ? esc(m.nick) : B.name);
 function card(B, m, extra = '') {
   const c = h('div', 'card' + extra); c.style.setProperty('--rc', RARITY[B.ra].color);
-  c.innerHTML = `<span class="ra">${B.ra}</span><span class="el">${ELEMENTS[B.el].icon}</span><img src="${art(B.id)}" loading="lazy" alt=""><div class="nm">${nick(B, m)}</div><div class="tr${TRAITS[B.trait].field ? ' f' : ''}">${traitText(B)}</div>`
+  c.innerHTML = `<span class="ra">${B.ra}</span><span class="el">${ELEMENTS[B.el].icon}</span><img src="${art(B.id)}" loading="lazy" alt=""><div class="nm">${nick(B, m)}</div><div class="tr${TRAITS[B.trait].field ? ' f' : ''}">${traitText(B)}</div><div class="tr t2">${trait2Text(B)}</div>`
     + (m ? `<div class="stars">${'★'.repeat(m.star || 0)}</div><div class="lv">Lv ${m.lv} · ${L('戰力', 'Pow')} ${fmt(power(m))}</div>` : `<div class="lv">No.${String(B.no).padStart(3, '0')}</div>`);
   return c;
 }
@@ -127,8 +214,9 @@ function openChest(c) {
 // a home stone: touched once, it can be travelled to from the map
 function touchHome(hm) { S.homes = S.homes || {}; S.lastHome = hm.id; if (S.homes[hm.id]) return; S.homes[hm.id] = 1; save(); sfx('warp'); toast(L(`觸碰了歸家石（${hm.name[0]}）——之後可以從地圖傳送回來`, `Home stone touched (${hm.name[1]}): travel back to it from the map`)); }
 // a legend on its high place: a hard fight; beaten, it joins
-function meetLegend(Lg) { if (busy) return; const Z = ZONES[Lg.tier], top = Math.max(Z.lv[1] + 8, 40), att = MONSTERS.filter((m) => m.ra === 'SSR' && m.el === MON[Lg.id].el).slice(0, 2);
-  const lineup = [{ uid: -1, id: att[0] ? att[0].id : Lg.id, lv: top - 4, star: 0 }, { uid: -2, id: Lg.id, lv: top, star: 2, boss: true }, { uid: -3, id: att[1] ? att[1].id : Lg.id, lv: top - 4, star: 0 }];
+function meetLegend(Lg) { if (busy) return; const Z = ZONES[Lg.tier], top = Math.max(Z.lv[1] + 8, 40), el = MON[Lg.id].el, att = MONSTERS.filter((m) => m.ra === 'SSR' && m.el === el).slice(0, 2), sr = MONSTERS.filter((m) => m.ra === 'SR' && m.el === el).slice(0, 2);
+  const at = (a, i, lv) => ({ uid: -1 - i, id: a ? a.id : Lg.id, lv, star: 0 });
+  const lineup = [at(att[0], 0, top - 4), at(sr[0], 1, top - 6), { uid: -3, id: Lg.id, lv: top, star: 2, boss: true }, at(sr[1], 3, top - 6), at(att[1], 4, top - 4)];
   world.paused = true; toast(L(`傳說之獸 ${MON[Lg.id].name} 出現了！`, `The legendary ${MON[Lg.id].name} appears!`)); setTimeout(() => go(Lg.tier, STAGES, { lineup, legend: Lg.id }), 900); }
 // meeting wild monsters (or a guardian) on the land: a fight
 function meet(w) { if (busy) return; world.paused = true; go(w.tier, w.rare ? STAGES : w.stage || 5, w); }
@@ -157,7 +245,7 @@ function helpModal() {
       <tr><td>${L('奔跑／三格高跳', 'Run / high jump')}</td><td>${L('按住 Shift', 'hold Shift')}</td><td>${L('點 » 開關', 'tap » on/off')}</td></tr>
       <tr><td>${L('潛水（在水裡）', 'Dive (in water)')}</td><td>${L('按住 C', 'hold C')}</td><td>${L('按住 ⤓', 'hold ⤓')}</td></tr>
       <tr><td>${L('轉視角／縮放', 'Look / zoom')}</td><td>${L('拖曳滑鼠／滾輪', 'drag / wheel')}</td><td>${L('拖曳／雙指', 'drag / pinch')}</td></tr></table>`)
-    + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，三隻一隊自動戰鬥，打贏得金幣與經驗。', 'Touch wild monsters to fight; three on a side fight by themselves; wins pay coins and experience.')}</li>
+    + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，五隻一隊自動戰鬥，打贏得金幣與經驗。野生怪物和你的怪物規則完全一樣，只是等級依地區而定。', 'Touch wild monsters to fight; five on a side fight by themselves; wins pay coins and experience. Wild monsters follow exactly your rules; only their levels depend on where they live.')}</li>
       <li>${L('金幣可以在「骰子」擲出新怪物（越貴越稀有，重複會升星），或在「商店」直接買。', 'Spend coins on dice (dearer dice roll rarer; duplicates gain stars) or buy in the shop.')}</li>
       <li>${L('離爐心村越遠、越高、越深，怪物越強、獎勵越多。村莊裡沒有怪物。', 'The farther from Hearthvale, the higher and the deeper, the stronger the monsters and the richer the rewards. Villages have none.')}</li>
       <li>${L('✨ 發光的稀有怪物會躲你，追上打倒就加入。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters run from you: beat one and it joins. Eight legends wait in the hardest places.')}</li>
@@ -167,7 +255,11 @@ function helpModal() {
     + sec(L('戰鬥', 'Battles'), `<ul><li>${L('即時戰鬥：雙方在戰場上自由移動，照各自的「戰術」行動（在「怪物」裡點一隻怪物設定）。水、雷、冰、光是遠程，其他會衝上去近戰。', 'Real time: both sides move freely and act by their tactics (set them by tapping a monster under Monsters). Water, bolt, ice and light shoot from afar; the rest close in.')}</li>
       <li>${L('招式會在敵人身上留下標記（💧濕、🔥燃燒、❄️冰冷、✨聖印、🌑詛咒），下一個屬性打中標記就會「反應」：', 'Arts leave marks (💧 wet, 🔥 burning, ❄️ chilled, ✨ holy, 🌑 curse); the next element to hit a mark sets off a reaction:')}</li></ul>`
       + REACT.map(([mk, e, nm, x, ex]) => `<div>${MARK_ICON[mk]} + ${ELEMENTS[e].icon} → <b>${L(nm[0], nm[1])}</b> ×${x}${ex === 'stun' ? L('，暈眩', ', stun') : ex === 'freeze' ? L('，冰凍 2 秒', ', frozen 2 s') : ex === 'spread' ? L('，火勢蔓延', ', the fire spreads') : ex === 'blind' ? L('，目盲（攻擊變慢）', ', blinded (slower blows)') : ''}</div>`).join('')
-      + `<div class="small">${L('土會嘲諷敵人並加護盾；草、光會補血；SSR、UR 有範圍大招。敵人也會用戰術和反應，搭配好屬性和站位才打得贏。', 'Earth taunts and shields; grass and light heal; SSR and UR have a great area art. Foes use tactics and reactions too: a well-matched team wins.')}</div>`)
+      + `<div class="small">${L('每隻怪物有兩個技能。土會嘲諷和加護盾；草、光會補血。敵人也會用戰術和反應，搭配好屬性和站位才打得贏。', 'Every monster has two arts. Earth taunts and shields; grass and light heal. Foes use tactics and reactions too: a well-matched team wins.')}</div>`)
+    + sec(L('🔗 隊伍羈絆（最重要！）', '🔗 Team bonds (the heart of it!)'), `<div class="small">${L('同屬性 2／3／4 隻會啟動全隊加成（有「共鳴」特性的算兩隻）；兩種會起反應的屬性同隊是「組合技」，那種反應傷害 +40%；五種不同屬性是「彩虹隊」。最弱的怪物帶著對的特性，也能撐起整隊。', 'Two, three or four of an element raise the whole team (one with Resonance counts twice); two elements that react together are a combo, that reaction +40%; five different elements make a rainbow. A plain monster with the right trait can carry a team.')}</div>`
+      + Object.keys(SYNERGY).map((el) => `<div>${ELEMENTS[el].icon} <b>${SYNERGY[el].name}</b>（${SYNERGY[el].tiers.join(' / ')}）：${SYNERGY[el].desc.replace('{v}', '…')}</div>`).join('')
+      + Object.values(COMBOS).map((C) => `<div>★ <b>${C.name}</b>：${C.els.map((e) => ELEMENTS[e].icon).join(' + ')}</div>`).join(''))
+    + sec(L('特性二（幫隊伍的特性，越普通的怪物越強）', 'Second traits (team helpers; strongest on plain monsters)'), Object.values(TRAITS2).map((t) => `<div><b style="color:#ffb8e0">${t.name}</b>：${t.desc}</div>`).join(''))
     + sec(L('屬性相剋（×1.5，被剋 ×0.7）', 'Elements (×1.5 strong, ×0.7 weak)'), E.map((e) => `<div>${ELEMENTS[e].icon} ${ELEMENTS[e].name} → ${ELEMENTS[e].strong.map(elTag).join(' ') || '—'}</div>`).join(''))
     + sec(L('特性', 'Traits'), Object.values(TRAITS).map((t) => `<div><b style="color:${t.field ? 'var(--gold)' : '#9ad8ff'}">${t.name}</b>：${t.desc}</div>`).join('') + `<div class="small">${L('金色的放在隊伍裡就有效。', 'Gold ones work while in the team.')}</div>`)
     + sec(L('骰子機率', 'Dice odds'), DICE_IDS.map((d) => `<div>${DICE[d].name} 🪙${fmt(DICE[d].price)}：${DICE[d].odds.map((o, i) => (o ? `${RARITIES[i]} ${o}%` : '')).filter(Boolean).join('、')}</div>`).join('')));
@@ -175,7 +267,7 @@ function helpModal() {
 }
 // the whole land: you, the home stones (touched ones can be travelled to), the legends, chests near by for a treasure nose
 function mapModal() {
-  const box = h('div', ''), img = world.mapCanvas(), S4 = 4, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.style.cssText = 'width:100%;max-width:640px;image-rendering:pixelated;border-radius:10px;touch-action:none';
+  const box = h('div', ''), img = world.mapCanvas(), S4 = 4, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.style.cssText = `display:block;margin:0 auto;width:min(100%, 640px, calc(54vh * ${img.width / img.height}));image-rendering:pixelated;border-radius:10px;touch-action:none`;
   const x = cv.getContext('2d'); x.drawImage(img, 0, 0);
   const dot = (p, col, r) => { x.beginPath(); x.arc(p.x / S4, p.z / S4, r, 0, 7); x.fillStyle = col; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#000'; x.stroke(); };
   if (teamBonus('treasure') > 0) for (const c of world.chests) if (!S.opened || !S.opened[c.id]) if (Math.hypot(c.pos.x - world.P.x, c.pos.z - world.P.z) < 160) dot(c.pos, '#ffcc40', 2.5);
@@ -183,42 +275,57 @@ function mapModal() {
   for (const Lg of world.legends) if (!S.legends || !S.legends[Lg.id]) { x.font = '14px sans-serif'; x.fillStyle = '#ff7ac8'; x.fillText('★', Lg.pos.x / S4 - 6, Lg.pos.z / S4 + 5); }
   for (const pl of PLACES) { x.font = '16px sans-serif'; x.globalAlpha = S.visited && S.visited[pl.id] ? 1 : 0.55; x.fillText(pl.icon, pl.at[0] / S4 - 8, pl.at[1] / S4 + 6); x.globalAlpha = 1; }
   dot(world.pos, '#ff4060', 5);
-  box.append(h('h2', '', L('世界地圖', 'World map')), cv, h('div', 'small', L('紅點是你；藍點是觸碰過的歸家石（點它傳送）；灰點是還沒去過的；粉紅★是傳說之獸；有「尋寶」特性時會標出附近的寶箱。', 'Red: you. Blue: home stones you have touched (tap one to travel). Grey: not yet. Pink ★: a legendary beast. With a Treasure Nose, nearby chests show.')), h('div', 'small', L('🕳️ 洞穴、🐚 海底、☁️⚙️ 天空：秘境（淡色的還沒發現）。', '🕳️ caves, 🐚 under the sea, ☁️⚙️ in the sky: hidden places (faint ones not yet found).')));
+  // (the way home first: on a short screen the bottom of the box can be out of sight)
+  const backB = h('button', 'btn alt', L('🏠 回到爐心村', '🏠 Back to Hearthvale')); backB.style.cssText = 'float:right;padding:6px 12px;font-size:15px'; backB.onclick = () => { world.place(world.start); sfx('warp'); m.remove(); };
+  box.append(backB, h('h2', '', L('世界地圖', 'World map')), cv, h('div', 'small', L('紅點是你；藍點是觸碰過的歸家石（點它傳送）；灰點是還沒去過的；粉紅★是傳說之獸；有「尋寶」特性時會標出附近的寶箱。', 'Red: you. Blue: home stones you have touched (tap one to travel). Grey: not yet. Pink ★: a legendary beast. With a Treasure Nose, nearby chests show.')), h('div', 'small', L('🕳️ 洞穴、🐚 海底、☁️⚙️ 天空：秘境（淡色的還沒發現）。', '🕳️ caves, 🐚 under the sea, ☁️⚙️ in the sky: hidden places (faint ones not yet found).')));
   cv.onclick = (e) => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * cv.width * S4, mz = (e.clientY - r.top) / r.height * cv.height * S4;
     const hm = world.homes.filter((q) => S.homes && S.homes[q.id]).sort((a, b) => Math.hypot(a.pos.x - mx, a.pos.z - mz) - Math.hypot(b.pos.x - mx, b.pos.z - mz))[0];
     if (hm && Math.hypot(hm.pos.x - mx, hm.pos.z - mz) < 40) { world.warpHome(hm.id); sfx('warp'); m.remove(); toast(L(`傳送到 ${hm.name[0]}`, `Travelled to ${hm.name[1]}`)); } };
-  const backB = h('button', 'btn alt', L('🏠 回到爐心村', '🏠 Back to Hearthvale')); backB.style.marginTop = '8px'; backB.onclick = () => { world.place(world.start); sfx('warp'); m.remove(); }; box.append(backB);
   const m = modal(box);
 }
 let auto = false, spd = 1;
-async function go(z, stage, wild) {
-  const team = S.team.map(byUid).filter(Boolean); if (!team.length) { toast(L('先到商店買隻怪物吧！', 'Buy a monster in the shop first!')); return; }
-  busy = true; S.zone = z; initAudio(); sfx('encounter'); ui.innerHTML = ''; document.body.classList.remove('exploring');
-  world.paused = true; st.setLand(z); st.scene.fog = new THREE.Fog(ZONES[z].sky, 18, 46); playMusic(stage === STAGES ? 'boss' : 'battle');
+// a team's element bonuses and combos as little tags
+function synTags(sy) {
+  const els = Object.entries(sy.tier).filter(([, t]) => t).sort((a, b) => b[1] - a[1]);
+  return els.map(([el, t]) => `<span class="syn" style="--c:${ELEMENTS[el].color}">${ELEMENTS[el].icon}${SYNERGY[el].name} ${'Ⅰ Ⅱ Ⅲ'.split(' ')[t - 1]}</span>`).join('')
+    + sy.combos.map((k) => `<span class="syn combo">★${COMBOS[k].name}</span>`).join('') + (sy.rainbow ? `<span class="syn combo">🌈${L('彩虹', 'Rainbow')}</span>` : '');
+}
+// the fighting screen: the island, both sides' bars and team bonuses, the speed (and auto) buttons; resolves with the result
+async function battle(z, title, team, fs, opt = {}) {
+  busy = true; initAudio(); sfx('encounter'); ui.innerHTML = ''; document.body.classList.remove('exploring');
+  world.paused = true; st.setLand(z); st.scene.fog = new THREE.Fog(ZONES[z].sky, 45, 110); playMusic(opt.music || 'battle');
   const hud = h('div', ''); hud.id = 'bhud'; ui.append(hud);
-  const top = h('div', 'panel', `${ZONES[z].name} · ${stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`); Object.assign(top.style, { position: 'absolute', left: '50%', top: 'max(12px, env(safe-area-inset-top))', transform: 'translateX(-50%)', padding: '6px 16px', fontSize: '17px' }); ui.append(top);
+  const top = h('div', 'panel', title); Object.assign(top.style, { position: 'absolute', left: '50%', top: 'max(12px, env(safe-area-inset-top))', transform: 'translateX(-50%)', padding: '6px 16px', fontSize: '17px', whiteSpace: 'nowrap' }); ui.append(top);
   const ctl = h('div', ''); ctl.id = 'bctl';
   const bs = h('button', 'btn alt', `×${spd}`); bs.onclick = () => { spd = spd === 1 ? 2 : spd === 2 ? 4 : 1; bs.textContent = `×${spd}`; };
-  const ba = h('button', 'btn alt', L('連戰', 'Auto') + (auto ? ' ✓' : '')); ba.onclick = () => { auto = !auto; ba.textContent = L('連戰', 'Auto') + (auto ? ' ✓' : ''); };   // (on: back to the land and on to the next group)
-  ctl.append(bs, ba); ui.append(ctl);
-  const fs = wild && wild.lineup ? wild.lineup : foes(z, stage); fs.forEach((f) => (S.seen[f.id] = 1));
+  ctl.append(bs);
+  if (!opt.pvp) { const ba = h('button', 'btn alt', L('連戰', 'Auto') + (auto ? ' ✓' : '')); ba.onclick = () => { auto = !auto; ba.textContent = L('連戰', 'Auto') + (auto ? ' ✓' : ''); }; ctl.append(ba); }   // (on: back to the land and on to the next group)
+  ui.append(ctl);
   const bars = new Map();
   const view = {
     speed: () => spd,
-    bars(all, icons) { this._all = all; if (icons) this._icons = icons; for (const u of all) { let e = bars.get(u); if (!e) { e = h('div', 'hpb' + (u.side ? ' foe' : ''), `<div>${nick(u.B, u.m)} Lv${u.m.lv}</div><div class="b"><i></i></div><div class="sh"></div><div class="hpn"></div><div class="mk"></div>`); hud.append(e); bars.set(u, e); }
+    bars(all, icons) { this._all = all; if (icons) this._icons = icons; for (const u of all) { let e = bars.get(u); if (!e) { e = h('div', 'hpb' + ((u.vside != null ? u.vside : u.side) ? ' foe' : ''), `<div>${nick(u.B, u.m)} Lv${u.m.lv}</div><div class="b"><i></i></div><div class="sh"></div><div class="hpn"></div><div class="mk"></div>`); hud.append(e); bars.set(u, e); }
       if (u.marks && this._icons) e.querySelector('.mk').textContent = Object.keys(u.marks).map((k) => this._icons[k] || '').join('');
       const p = st.screen(u.o.home.clone().add(new THREE.Vector3(0, u.o.s + 0.25, 0))); e.style.left = p.x + 'px'; e.style.top = (p.y - 30) + 'px'; e.querySelector('i').style.width = (100 * Math.max(0, u.hp) / u.max) + '%'; e.querySelector('.sh').style.width = Math.min(100, 100 * u.shield / u.max) + '%';
       e.querySelector('.hpn').textContent = `${Math.max(0, Math.ceil(u.hp))}/${u.max}`; e.style.opacity = u.hp > 0 || (u.o && u.o.alive) ? 1 : 0; } },
     num(u, n, col, note = '') { if (this._all) this.bars(this._all); const p = st.screen(u.o.home.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, u.o.s * 0.7, 0))); const e = h('div', 'num', `${n}${note ? `<small>${note}</small>` : ''}`); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.color = col; fly.append(e); setTimeout(() => e.remove(), 950); },
     art(u, name) { const p = st.screen(u.o.home.clone().add(new THREE.Vector3(0, u.o.s + 0.7, 0))); const e = h('div', 'artn', name); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; fly.append(e); setTimeout(() => e.remove(), 1150); },
     tag(u, t) { this.art(u, t); },
+    // the bonuses each side brings, under the title
+    synergy(a, b) { const row = h('div', 'synrow', `<div>${synTags(a) || ''}</div><div>${synTags(b) || ''}</div>`); ui.append(row); },
   };
-  const won = await fight(st, team, fs, view);
+  return fight(st, team, fs, view, opt);
+}
+async function go(z, stage, wild) {
+  const team = S.team.map(byUid).filter(Boolean); if (!team.length) { toast(L('先到商店買隻怪物吧！', 'Buy a monster in the shop first!')); return; }
+  S.zone = z;
+  const fs = wild && wild.lineup ? wild.lineup : foes(z, stage); fs.forEach((f) => (S.seen[f.id] = 1));
+  const won = await battle(z, `${ZONES[z].name} · ${stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, team, fs, { music: stage === STAGES ? 'boss' : 'battle' });
   const r = reward(z, stage, won, {}); pushScore();
   // a rare one beaten joins the team's box; a legend too (once)
   let joined = null;
   if (won && wild && wild.rare) { joined = gainExact({ id: wild.id, lv: wild.lineup[0].lv, star: 0 }); }
-  if (won && wild && wild.legend) { S.legends = S.legends || {}; S.legends[wild.legend] = 1; joined = gainExact({ id: wild.legend, lv: wild.lineup[1].lv, star: 0 }); save(); }
+  if (won && wild && wild.legend) { S.legends = S.legends || {}; S.legends[wild.legend] = 1; joined = gainExact({ id: wild.legend, lv: wild.lineup.find((f) => f.boss).lv, star: 0 }); save(); }
   if (won && wild && wild.o) world.defeat(wild);
   if (won) jingle('victory'); else jingle('gameover');
   const res = h('div', 'panel', `<div class="t">${won ? L('勝利！', 'Victory!') : L('落敗…', 'Defeated…')}</div>`
@@ -296,7 +403,8 @@ function shopTab(w) {
 
 // ---------------------------------------------------------------- the tamer's monsters
 function teamTab(w) {
-  w.append(h('h2', '', L('我的怪物', 'My Monsters')), h('div', 'small', L('點怪物看詳情；可設為出戰（最多三隻）、花金幣訓練升級，或賣掉。金色特性放在隊伍裡就有效。', 'Tap one for details: put it in the team (up to three), train it with coins, or sell it. Gold traits work while in the team.')));
+  w.append(h('h2', '', L('我的怪物', 'My Monsters')), h('div', 'small', L('點怪物看詳情；可設為出戰（最多五隻）、花金幣訓練升級，或賣掉。金色特性放在隊伍裡就有效。', 'Tap one for details: put it in the team (up to five), train it with coins, or sell it. Gold traits work while in the team.')));
+  w.append(synPanel(S.team.map(byUid).filter(Boolean).map((m) => m.id)));
   const tb = ['luck', 'money', 'study', 'treasure'].map((k) => [k, Math.round(teamBonus(k) * 100)]).filter(([, v]) => v);
   w.append(h('div', '', `<span style="color:var(--gold)">${L('隊伍加成', 'Team bonus')}：</span>${tb.length ? tb.map(([k, v]) => `${TRAITS[k].name} +${v}%`).join('　') : L('（無，帶幸運、招財、勤學、尋寶特性的怪物出戰就有）', '(none: bring monsters with Lucky, Wealth, Studious or Treasure Nose)')}`));
   w.append(h('div', '', '<br>'));
@@ -305,12 +413,26 @@ function teamTab(w) {
   if (!list.length) g.append(h('div', 'small', L('還沒有怪物，先去商店或骰子店吧！', 'No monsters yet: visit the shop or the dice!')));
   w.append(g);
 }
+// what a team brings together: each element's bonus (and how many more for the next), combos, rainbow, the helpers' second traits
+function synPanel(ids) {
+  const sy = teamSynergy(ids), box = h('div', 'panel synp', `<div style="color:var(--gold);font-size:17px">🔗 ${L('隊伍羈絆', 'Team bonds')} <span class="small">${ids.length}/${TEAM}</span></div>`);
+  const rows = Object.entries(sy.n).sort((a, b) => b[1] - a[1]).map(([el, n]) => { const t = sy.tier[el], next = [2, 3, 4].find((k) => k > n);
+    return `<div class="${t ? '' : 'off'}">${ELEMENTS[el].icon} <b style="color:${ELEMENTS[el].color}">${SYNERGY[el].name}</b> ${n}/${next || 4} ${t ? '· ' + SYNERGY[el].desc.replace('{v}', synVal(el, t)) : `<span class="small">${L(`再 ${next - n} 隻啟動`, `${next - n} more to start`)}</span>`}</div>`; });
+  const combos = sy.combos.map((k) => { const C = COMBOS[k], R = REACT.find((r) => r[2][1] === C.react); return `<div>★ <b style="color:#ffd23c">${C.name}</b> ${C.els.map((e) => ELEMENTS[e].icon).join('+')} · ${L(`「${R[2][0]}」反應傷害 +40%`, `"${R[2][1]}" reactions +40%`)}</div>`; });
+  const helpers = ids.map((id) => MON[id]).filter((B) => B.trait2 !== 'catalyst' && B.trait2 !== 'marker').map((B) => `<span class="small">${B.name}：${trait2Text(B)}</span>`);
+  box.innerHTML += (rows.join('') || `<div class="small">${L('沒有隊伍', 'No team')}</div>`) + combos.join('') + (sy.rainbow ? `<div>🌈 <b>${L('彩虹隊', 'Rainbow')}</b> · ${L('五種屬性：全隊攻擊、防禦、生命 +10%', 'five elements: team attack, defence, health +10%')}</div>` : '')
+    + (helpers.length ? `<div style="margin-top:4px">${helpers.join('　')}</div>` : '');
+  return box;
+}
 function showMon(B, m) {
-  const box = h('div', ''), s = m ? stats(m) : { hp: B.hp, atk: B.atk, def: B.def, spd: B.spd }, [an] = ARTS[B.el];
+  const box = h('div', ''), s = m ? stats(m) : { hp: B.hp, atk: B.atk, def: B.def, spd: B.spd };
   const d = h('div', 'detail', `<img src="${art(B.id)}" alt=""><div><div style="font-size:24px">${nick(B, m)}${m && m.nick ? `<span class="small"> · ${B.name}</span>` : ''}</div><div class="small">${LANG === 'en' ? '' : ''}No.${String(B.no).padStart(3, '0')} · <span style="color:${RARITY[B.ra].color}">${B.ra}</span> · ${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name}</div>`
     + (m ? `<div class="stars">${'★'.repeat(m.star || 0)}${'☆'.repeat(RARITY[B.ra].stars - (m.star || 0))}</div><div>Lv ${m.lv} / ${RARITY[B.ra].cap}${m.lv < RARITY[B.ra].cap ? ` <span class="small">EXP ${m.xp}/${xpNeed(m.lv)}</span>` : ''}</div>` : '')
     + `<table><tr><td>HP</td><td>${fmt(s.hp)}</td><td>${L('攻擊', 'ATK')}</td><td>${s.atk}</td></tr><tr><td>${L('防禦', 'DEF')}</td><td>${s.def}</td><td>${L('速度', 'SPD')}</td><td>${s.spd}</td></tr></table>`
-    + `<div style="margin-top:6px;color:${TRAITS[B.trait].field ? 'var(--gold)' : '#9ad8ff'}">${L('特性', 'Trait')}：${traitText(B)}<div class="small">${TRAITS[B.trait].desc}${TRAITS[B.trait].field ? L('（放在隊伍裡就有效）', ' (works while in the team)') : ''}</div></div><div class="small" style="margin-top:6px">${L('招式', 'Art')}：${L(an[0], an[1])}${B.ra === 'SSR' || B.ra === 'UR' ? L('（全體）', ' (all foes)') : ''}<br>${L('剋', 'Strong vs')} ${ELEMENTS[B.el].strong.map(elTag).join('') || '—'} · ${L('怕', 'Weak to')} ${Object.keys(ELEMENTS).filter((e) => ELEMENTS[e].strong.includes(B.el)).map(elTag).join('') || '—'}</div></div>`);
+    + `<div style="margin-top:6px;color:${TRAITS[B.trait].field ? 'var(--gold)' : '#9ad8ff'}">${L('特性一', 'Trait 1')}：${traitText(B)}<div class="small">${TRAITS[B.trait].desc}${TRAITS[B.trait].field ? L('（放在隊伍裡就有效）', ' (works while in the team)') : ''}</div></div>`
+    + `<div style="margin-top:4px;color:#ffb8e0">${L('特性二', 'Trait 2')}：${trait2Text(B)}<div class="small">${TRAITS2[B.trait2].desc}${B.trait2 === 'partner' ? ` (${ELEMENTS[B.pe].icon} ${ELEMENTS[B.pe].name})` : ''}</div></div>`
+    + B.skills.map((k, i) => `<div style="margin-top:4px;color:#ffe27a">${L('技能', 'Art')} ${i + 1}：${SKILLS[k].name} <span class="small">⏱${SKILLS[k].cd}s</span><div class="small">${SKILLS[k].desc}</div></div>`).join('')
+    + `<div class="small" style="margin-top:6px">${L('剋', 'Strong vs')} ${ELEMENTS[B.el].strong.map(elTag).join('') || '—'} · ${L('怕', 'Weak to')} ${Object.keys(ELEMENTS).filter((e) => ELEMENTS[e].strong.includes(B.el)).map(elTag).join('') || '—'}</div></div>`);
   box.append(d);
   if (m) {
     const row = h('div', 'row'); row.style.marginTop = '12px';
@@ -366,7 +488,7 @@ function start() { tab = S.mons.length ? 'world' : 'shop'; home(); render(); if 
 // the first friend, chosen from three (fire, water, grass), at level three
 function starter() {
   const box = h('div', ''), g = h('div', 'grid'); g.style.gridTemplateColumns = 'repeat(3, minmax(120px, 1fr))';
-  box.append(h('h2', '', L('選擇你的第一隻夥伴', 'Choose your first friend')), h('div', 'small', L('火剋草、草剋水、水剋火。之後再到商店多買幾隻，組成三隻的隊伍。', 'Fire beats grass, grass beats water, water beats fire. Then buy more in the shop for a team of three.')), h('div', '', '<br>'));
+  box.append(h('h2', '', L('選擇你的第一隻夥伴', 'Choose your first friend')), h('div', 'small', L('火剋草、草剋水、水剋火。之後再到商店多買幾隻，組成五隻的隊伍。', 'Fire beats grass, grass beats water, water beats fire. Then buy more in the shop for a team of five.')), h('div', '', '<br>'));
   for (const id of ['flicktail', 'droplet', 'sproutling']) { const c = card(MON[id], null); c.onclick = () => { gain(id, 3); save(); sfx('chest'); m.remove(); home(); render(); toast(L(`${MON[id].name} 成為你的夥伴！再到商店買幾隻吧。`, `${MON[id].name} joins you! Buy a few more in the shop.`)); }; g.append(c); }
   box.append(g); const m = modal(box); m.onclick = null;
 }
@@ -393,6 +515,14 @@ function onlineTab(w) {
   const nm = h('div', 'row'), inp = h('input'); inp.value = NET.myName(); inp.maxLength = 24; inp.placeholder = L('你的名字', 'Your name'); inp.style.cssText = 'font:inherit;padding:6px 10px;border-radius:10px;border:2px solid var(--edge2);background:#2a1a4a;color:#fff;width:200px';
   const ok = h('button', 'btn alt', L('儲存名字', 'Save name')); ok.onclick = () => { NET.setMyName(inp.value.trim()); pushScore(true); toast(L('名字已更新', 'Name saved')); };
   nm.append(h('span', 'small', L('名字：', 'Name: ')), inp, ok); w.append(nm, h('div', '', '<br>'));
+  // the players out on the land right now: their cards, and a greeting for all
+  const others = world.others ? [...world.others.entries()] : [], pv = S.pvp || { w: 0, l: 0 };
+  const pl = h('div', 'panel synp', `<div style="color:var(--gold);font-size:17px">🟢 ${L('線上玩家', 'Players on the land')} ${others.length} <span class="small">· ${L('對戰戰績', 'Duels')} ${pv.w}${L('勝', 'W')} ${pv.l}${L('敗', 'L')}</span></div>`);
+  for (const [id, o] of others) { const r = h('div', 'row'); r.style.alignItems = 'center'; const b = h('button', 'btn alt', L('查看／對戰', 'View / duel')); b.style.cssText = 'padding:4px 10px;font-size:14px'; b.onclick = () => playerCard(id);
+    r.append(h('span', '', `👤 ${esc(o.name || '?')} <span class="small">${Math.round(o.pos.distanceTo(world.pos))} m</span>`), b); pl.append(r); }
+  if (!others.length) pl.append(h('div', 'small', L('目前地圖上沒有其他玩家。有人出現時，在地圖上點他也可以打招呼或挑戰。', 'Nobody else is on the land right now. When someone is, tap them on the land to say hi or challenge them.')));
+  if (live) pl.append(h('div', 'small', L('向大家打招呼：', 'Say hi to everyone:')), emoteRow());
+  w.append(pl);
   (onSub === 'board' ? boardView : marketView)(w);
 }
 async function boardView(w) {
