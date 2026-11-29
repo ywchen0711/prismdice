@@ -30,6 +30,9 @@ export class Field {
     t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false;
     setAtlas(info); say && say(); await new Promise((r) => setTimeout(r, 40));
     generate();
+    // the original's models (palms, rocks, lamps, signs) stand on invisible posts; the models are not drawn here, so
+    // the posts go too: no invisible walls to walk into, nothing unseen to land on and seem to stand in the air
+    { const d = W.data, post = B.post; for (let i = 0; i < d.length; i++) if (d[i] === post) d[i] = 0; }
     this.mat = new THREE.MeshLambertMaterial({ map: t, vertexColors: true });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(WX * 3, WZ * 3).translate(WX / 2, -WZ / 2, 0), new THREE.MeshPhongMaterial({ color: 0x2f7fd8, specular: 0x9fd8ff, shininess: 60, transparent: true, opacity: 0.78 }));
     water.rotation.x = -Math.PI / 2; water.position.y = SEA + 0.82; this.g.add(water);
