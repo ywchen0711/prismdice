@@ -34,3 +34,22 @@ export const list = (mon, want, name) => rest('prismdice_market', { method: 'POS
 export const buy = (id, offer, name) => rpc('prismdice_buy', { lid: id, offer, bname: name });
 export const claim = () => rpc('prismdice_claim');
 export const cancel = (id) => rpc('prismdice_cancel', { lid: id });
+
+// ---------------------------------------------------------------- the others on the land, live (a broadcast channel; nothing stored)
+// each player sends where they are a few times a second; presence says who is here and when they leave
+export async function joinWorld(onPos, onLeave) {
+  if (!cloud) return null;
+  try {
+    const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+    const sb = createClient(SB, KEY, { auth: { persistSession: false, autoRefreshToken: false }, realtime: { params: { eventsPerSecond: 12 } } });
+    sb.realtime.setAuth(await cloud.token());
+    const ch = sb.channel('prismdice-world', { config: { broadcast: { self: false }, presence: { key: myId() } } });
+    ch.on('broadcast', { event: 'pos' }, ({ payload }) => payload && payload.id !== myId() && onPos(payload));
+    ch.on('presence', { event: 'leave' }, ({ key }) => onLeave(key));
+    await new Promise((res) => ch.subscribe((s) => { if (s === 'SUBSCRIBED') res(); }));
+    await ch.track({ at: Date.now() });
+    // the token runs out after an hour: renew it now and then
+    setInterval(async () => { try { sb.realtime.setAuth(await cloud.token()); } catch (e) { /* next time */ } }, 20 * 60000);
+    return { send: (p) => ch.send({ type: 'broadcast', event: 'pos', payload: { ...p, id: myId() } }), count: () => Object.keys(ch.presenceState()).length };
+  } catch (e) { return null; }
+}

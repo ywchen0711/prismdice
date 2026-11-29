@@ -6,9 +6,9 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText } from './data.js';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=17';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=18';
 import { REGIONS } from './pw/world.js';
-import * as NET from './online.js?v=3';
+import * as NET from './online.js?v=4';
 import { Stage, Die } from './stage.js';
 import { fight, ARTS, REACT, MARK_ICON } from './battle.js?v=17';
 import { OPTS, PRESETS, aiOf } from './ai.js?v=17';
@@ -22,7 +22,14 @@ const CB = {
   region: (r) => enterRegion(r), meet: (w) => meet(w), luck: () => teamBonus('luck'), opened: (id) => !!(S.opened && S.opened[id]), beaten: (id) => !!(S.legends && S.legends[id]),
   chest: (c) => openChest(c), home: (h) => touchHome(h), legend: (L) => meetLegend(L),
 };
-st.onTick = (dt) => { world.update(dt, CB); if (!world.paused && world.ready && (world.saveT = (world.saveT || 0) - dt) <= 0) { world.saveT = 5; S.pos = [world.P.x, world.P.y, world.P.z]; } };
+// the others, live: where I am goes out a few times a second while I move (and now and then when I stand still)
+let live = null, sentAt = 0, lastSent = null;
+async function goLive() { if (live || !NET.online() || !world.ready) return; live = await NET.joinWorld((p) => world.other(p), (id) => world.gone(id)); }
+function sendPos(now) {
+  if (!live || !world.ready) return; const P = world.P, lead = byUid(S.team[0]), moved = !lastSent || Math.hypot(P.x - lastSent[0], P.y - lastSent[1], P.z - lastSent[2]) > 0.15;
+  if ((moved && now - sentAt > 150) || now - sentAt > 3000) { sentAt = now; lastSent = [P.x, P.y, P.z]; live.send({ x: +P.x.toFixed(2), y: +P.y.toFixed(2), z: +P.z.toFixed(2), m: lead ? lead.id : 'embling', n: (NET.myName() || L('無名馴獸師', 'Nameless tamer')).slice(0, 16) }); }
+}
+st.onTick = (dt) => { world.update(dt, CB); if (!world.paused && world.ready) { sendPos(performance.now()); if ((world.saveT = (world.saveT || 0) - dt) <= 0) { world.saveT = 5; S.pos = [world.P.x, world.P.y, world.P.z]; } } };
 world.onToast = (k) => { if (k === 'lava') toast(L('好燙！回到安全的地方。', 'Hot! Back to safe ground.')); };
 hooks.saved = () => NET.touch(SAVE_KEY);
 window.__pd = { world, st, S, CB };   // (for tests)
@@ -64,7 +71,7 @@ async function home() {
   const team = S.team.map(byUid).filter(Boolean);
   st.clearMons(); st.orbit = false; st.camT = null; st.worldZone = 'meadow'; st.show(true); st.scene.background = new THREE.Color(0x9adcff);
   if (!world.placed) { const p = world.safePlace(S.pos); world.place(p || world.start); if (!p) S.pos = null; world.placed = true; }
-  world.setTeam(team.map((m) => m.id)); world.paused = tab !== 'world'; world.reg = null;
+  world.setTeam(team.map((m) => m.id)); world.paused = tab !== 'world'; world.reg = null; goLive();
 }
 // generating the land takes a few seconds the first time
 async function buildWorld() {
@@ -135,7 +142,7 @@ function render() {
 // ---------------------------------------------------------------- exploring: the land shows through; a small card says where you are
 function worldTab(w) {
   w.className = 'panel clear'; const r = world.reg, tier = r ? TIER[r] : null, Z = tier ? ZONES[tier] : null;
-  const hud = h('div', 'panel', `<div style="font-size:18px;color:var(--gold)">${regionName(r) || ''}</div>` + (Z ? `<div class="small">Lv ${Z.lv[0]}–${Z.lv[1]} · 🪙 ${fmt(Z.pay)}+ · ${Z.els.map(elTag).join('')}</div>` : `<div class="small">${L('村莊：沒有怪物', 'A village: no monsters')}</div>`)
+  const hud = h('div', 'panel', `<div style="font-size:18px;color:var(--gold)">${regionName(r) || ''}${live ? `<span class="small" style="margin-left:10px">🟢 ${L('線上', 'online')} ${live.count()}</span>` : ''}</div>` + (Z ? `<div class="small">Lv ${Z.lv[0]}–${Z.lv[1]} · 🪙 ${fmt(Z.pay)}+ · ${Z.els.map(elTag).join('')}</div>` : `<div class="small">${L('村莊：沒有怪物', 'A village: no monsters')}</div>`)
     + `<div class="small">${L('操作與玩法請看下方「❓ 說明」。', 'See ❓ Help below for the controls and how to play.')}</div>`);
   hud.style.cssText = 'display:inline-block;padding:8px 12px;max-width:min(440px,92vw)';
   const row = h('div', 'row'); row.style.alignItems = 'flex-start'; row.append(hud); w.append(row);

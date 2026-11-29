@@ -203,9 +203,34 @@ export class Field {
     return null;
   }
   defeat(w) { this.g.remove(w.o); this.wild = this.wild.filter((x) => x !== w); }
+  // ---------------------------------------------------------------- other players: their leader and their name, gliding to where they say they are
+  other(p) {
+    this.others = this.others || new Map(); let o = this.others.get(p.id);
+    if (!o || o.mid !== p.m) {
+      if (o) { this.g.remove(o.sp); this.g.remove(o.tag); }
+      const sp = this.sprite(MON[p.m] ? p.m : 'embling'), tag = this.nameTag(p.n || '?'); this.g.add(sp, tag);
+      o = { sp, tag, mid: p.m, pos: V(p.x, p.y, p.z), to: V(p.x, p.y, p.z) }; this.others.set(p.id, o);
+    }
+    o.to.set(p.x, p.y, p.z); o.seen = performance.now(); o.name = p.n;
+    if (o.tag.userData.n !== p.n) { this.g.remove(o.tag); o.tag = this.nameTag(p.n || '?'); this.g.add(o.tag); }
+  }
+  gone(id) { const o = this.others && this.others.get(id); if (o) { this.g.remove(o.sp); this.g.remove(o.tag); this.others.delete(id); } }
+  nameTag(n) {
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d'); x.font = 'bold 30px "Microsoft JhengHei", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = 'rgba(40,28,74,0.75)'; const w = Math.min(250, x.measureText(n).width + 24); x.beginPath(); x.roundRect(128 - w / 2, 10, w, 44, 14); x.fill(); x.fillStyle = '#ffe27a'; x.fillText(n, 128, 33);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); sp.scale.set(2, 0.5, 1); sp.renderOrder = 5; sp.userData.n = n; return sp;
+  }
+  moveOthers(dt) {
+    if (!this.others) return; const now = performance.now();
+    for (const [id, o] of this.others) {
+      if (now - o.seen > 10000) { this.gone(id); continue; }
+      o.pos.lerp(o.to, Math.min(1, dt * 8)); o.sp.position.copy(o.pos); o.tag.position.set(o.pos.x, o.pos.y + o.sp.userData.s + 0.45, o.pos.z);
+      const far = o.pos.distanceTo(this.pos) > 110; o.sp.visible = o.tag.visible = !far;
+    }
+  }
   update(dt, cb) {
     if (this.paused || !this.ready) { endInput(); return; }
-    pollInput(dt); this.move(dt); this.camera(dt); endInput(); this.updateChunks();
+    pollInput(dt); this.move(dt); this.camera(dt); endInput(); this.updateChunks(); this.moveOthers(dt);
     document.body.classList.toggle('wet', this.inWater()); document.body.classList.toggle('underwater', this.under());
     const P = this.P, t = this.st.t, me = this.pos;
     const reg = regionAt3(P.x, P.y, P.z); if (reg !== this.reg) { this.reg = reg; cb.region(reg); }
