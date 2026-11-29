@@ -116,6 +116,15 @@ body.underwater.exploring #uw { display: block; }
 .hpb .mk { font-size: 13px; min-height: 15px; letter-spacing: 1px; }
 .tac select { max-width: 70vw; }
 .card .tr.t2 { color: #ffb8e0; }
+/* the medicine shop, the bag and the potions running */
+.meds { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 8px; }
+.med { display: flex; gap: 10px; align-items: center; padding: 8px 10px; }
+.med .mt { flex: 1; } .med .mi, .slot .mi { font-size: 30px; }
+.bag { display: grid; grid-template-columns: repeat(auto-fill, minmax(88px, 1fr)); gap: 8px; margin-top: 8px; }
+.slot { aspect-ratio: 1; border-radius: 12px; border: 2px dashed rgba(255,255,255,.18); display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4px; }
+.slot.full { border: 2px solid var(--gold); background: rgba(255,210,90,.08); cursor: pointer; }
+.slot .n { font-weight: 800; }
+.buffs { display: flex; gap: 4px; flex-wrap: wrap; } .buff { background: rgba(0,0,0,.45); border-radius: 10px; padding: 2px 6px; font-size: 13px; white-space: nowrap; }
 .syn { display: inline-block; margin: 2px 3px; padding: 2px 8px; border-radius: 9px; font-size: 13px; background: rgba(20, 12, 40, 0.75); border: 1.5px solid var(--c, #ffd23c); color: #fff; }
 .syn.combo { --c: #ffd23c; color: #ffe27a; }
 .synrow { position: absolute; left: 0; right: 0; top: calc(max(12px, env(safe-area-inset-top)) + 44px); display: flex; justify-content: space-between; padding: 0 12px; pointer-events: none; }

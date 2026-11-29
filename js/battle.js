@@ -11,9 +11,9 @@
 // The clock runs in fixed steps from a seed, so the same two teams and the same seed always fight the same fight:
 // two players in a duel each watch it on their own screen and agree on who won.
 import * as THREE from 'three';
-import { MON, ELEMENTS, vsElem, SKILLS, teamSynergy, synVal, COMBOS } from './data.js?v=23';
-import { stats } from './game.js?v=23';
-import { aiOf, defaultAI, RANGED } from './ai.js?v=23';
+import { MON, ELEMENTS, vsElem, SKILLS, teamSynergy, synVal, COMBOS } from './data.js?v=24';
+import { stats } from './game.js?v=24';
+import { aiOf, defaultAI, RANGED } from './ai.js?v=24';
 import { L } from './i18n.js';
 import { sfx } from './audio.js';
 
@@ -68,6 +68,8 @@ export async function fight(st, team, foes, ui, opt = {}) {
       if (T.earth) u.shield += Math.round(u.max * [0.08, 0.15, 0.25][T.earth - 1]);
     }
   }
+  // potions from the bag (fights against the wild only): harder blows, a shield to start with
+  if (opt.items) for (const u of A) { if (opt.items.atk) u.s.atk = Math.round(u.s.atk * (1 + opt.items.atk)); if (opt.items.shield) u.shield += Math.round(u.max * opt.items.shield); }
   st.clearMons();
   // the start: each side in its own half, shooters further back
   const show = (u) => { u.dp.set(u.pos.x * flip, 0, u.pos.z); };
@@ -195,6 +197,12 @@ export async function fight(st, team, foes, ui, opt = {}) {
         else { u.lunge = 0.12; u.lungeAt = t; hit(u, t, 1, u.el); sfx('hit'); }
         if (u.tr === 'double' && R() < u.tv) later.push({ at: time + 0.25, fn: () => { if (u.hp > 0 && t.hp > 0) { ui.art(u, L('連擊！', 'Again!')); hit(u, t, 0.8, u.el); } } });
       }
+    }
+    // a phoenix feather from the bag: the first of yours to fall rises again with half its health (once a fight)
+    if (opt.revive && !opt.revive.used) for (const u of A) if (u.hp <= 0 && !u.dying) {
+      opt.revive.used = true; opt.revive.onUse(); u.hp = Math.round(u.max * 0.5); u.marks = {}; u.aim = null;
+      ui.art(u, '🪶 ' + L('鳳凰復活！', 'Phoenix rise!')); st.burst(u.dp, 'light', { big: true }); sfx('heal');
+      break;
     }
   }
   // ---------------------------------------------------------------- the clock: fixed steps, as many as the time (and the speed) asks for

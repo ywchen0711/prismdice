@@ -4,14 +4,15 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=23';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=23';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=23';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=24';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=24';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=24';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=24';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=23';
-import { fight, REACT, MARK_ICON } from './battle.js?v=23';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=23';
+import { Stage, Die } from './stage.js?v=24';
+import { fight, REACT, MARK_ICON } from './battle.js?v=24';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=24';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -129,7 +130,9 @@ let tab = 'world', busy = false;
 function frame() {
   ui.innerHTML = '';
   const top = h('div', '', ''); top.id = 'top';
-  top.append(h('div', 'panel coins', `🪙 ${fmt(S.coins)}`), h('div', 'panel pow', `${L('隊伍戰力', 'Team')} ${fmt(teamPower())}`), h('div', 'sp'));
+  top.append(h('div', 'panel coins', `🪙 ${fmt(S.coins)}`), h('div', 'panel pow', `${L('隊伍戰力', 'Team')} ${fmt(teamPower())}`));
+  const bagB = h('button', 'mini bagb', `🎒 ${bagUsed()}/${bagSlots()}`); bagB.onclick = () => { sfx('cursor'); bagModal(); }; top.append(bagB);
+  const runs = h('div', 'buffs'); runs.id = 'buffs'; top.append(runs, h('div', 'sp')); paintBuffs();
   const lang = h('button', 'mini', LANG === 'en' ? '中文' : 'EN'); lang.onclick = () => { setLang(LANG === 'en' ? 'zh' : 'en'); sfx('ok'); render(); };
   const mus = h('button', 'mini', music.on ? '♪' : '♪̸'); mus.onclick = () => { setMusic(!music.on); render(); };
   top.append(lang, mus, h('div', 'small', 'v' + (window.PD_VER || ''))); ui.append(top);
@@ -267,7 +270,7 @@ function helpModal() {
     + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，五隻一隊自動戰鬥，打贏得金幣與經驗。野生怪物和你的怪物規則完全一樣，只是等級依地區而定。', 'Touch wild monsters to fight; five on a side fight by themselves; wins pay coins and experience. Wild monsters follow exactly your rules; only their levels depend on where they live.')}</li>
       <li>${L('金幣可以在「骰子」擲出新怪物（越貴越稀有，重複會升星），或在「商店」直接買。', 'Spend coins on dice (dearer dice roll rarer; duplicates gain stars) or buy in the shop.')}</li>
       <li>${L('離爐心村越遠、越高、越深，怪物越強、獎勵越多。村莊裡沒有怪物。', 'The farther from Hearthvale, the higher and the deeper, the stronger the monsters and the richer the rewards. Villages have none.')}</li>
-      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。🔗 腳下有旋轉藍色三弧圈的是「羈絆隊」：同屬性四隻或組合技搭配，比較難打。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. 🔗 A turning blue ring of three arcs marks a bonded pack: four of an element or a combo, harder to beat. Eight legends wait in the hardest places.')}</li>
+      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。🔗 腳下有旋轉藍色三弧圈的是「羈絆隊」：同屬性四隻或組合技搭配，比較難打。💊 商店的藥品店賣藥水（幸運、金幣、經驗、力量、護盾）、援軍號角（十分鐘內六隻上場）、鳳凰羽毛（戰鬥中復活一次）和升級糖果，放進背包 🎒 使用；背包格數可以擴充。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. 🔗 A turning blue ring of three arcs marks a bonded pack: four of an element or a combo, harder to beat. 💊 The medicine shop sells potions (luck, coins, learning, power, guard), the Rally Horn (six monsters fight for ten minutes), the Phoenix Feather (one rise from a fall in a fight) and Level Candy; they go in the bag 🎒, which can be made bigger. Eight legends wait in the hardest places.')}</li>
       <li>${L('每塊歸家石旁有一座🌀傳送門，走進去就能傳送到其他去過的地區（也可以從地圖點歸家石傳送）；戰敗會回到最後碰過的歸家石。', 'Beside every home stone stands a 🌀 portal: step in to travel to any region you have reached (or tap a home stone on the map); beaten, you wake at the last one.')}</li></ul>`)
     + sec(L('可以探索的地方', 'Places to explore'), `<ul><li>${L('金色光柱：攀爬難關，登頂寶箱有大獎。', 'Golden beams: climbs with big prizes at the top.')}</li>`
       + PLACES.map((p) => `<li>${p.icon} <b>${regionName(p.id) || p.id}</b>：${L(p.how[0], p.how[1])}${S.visited && S.visited[p.id] ? ' ✓' : ''}</li>`).join('') + `<li>${L('第一次發現秘境會得到獎勵。', 'Finding a hidden place the first time brings a reward.')}</li></ul>`)
@@ -339,7 +342,9 @@ async function go(z, stage, wild) {
   const team = S.team.map(byUid).filter(Boolean); if (!team.length) { toast(L('先到商店買隻怪物吧！', 'Buy a monster in the shop first!')); return; }
   S.zone = z;
   const fs = wild && wild.lineup ? wild.lineup : foes(z, stage); fs.forEach((f) => (S.seen[f.id] = 1));
-  const won = await battle(z, `${ZONES[z].name} · ${wild && wild.boss ? '⚠️ ' + L('頭目', 'Boss') : wild && wild.rare ? '✨ ' + L('稀有', 'Rare') : wild && wild.bond ? '🔗 ' + L('羈絆隊', 'Bonded pack') : stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, team, fs, { music: stage === STAGES ? 'boss' : 'battle' });
+  const kit = fightKit(team);
+  if (kit.extra) toast(`📯 ${L('援軍', 'Rally')}：${MON[kit.extra.id].name}`);
+  const won = await battle(z, `${ZONES[z].name} · ${wild && wild.boss ? '⚠️ ' + L('頭目', 'Boss') : wild && wild.rare ? '✨ ' + L('稀有', 'Rare') : wild && wild.bond ? '🔗 ' + L('羈絆隊', 'Bonded pack') : stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, kit.team, fs, { music: stage === STAGES ? 'boss' : 'battle', items: kit.items, revive: kit.revive });
   const r = reward(z, stage, won, {}); pushScore();
   // a rare one beaten joins the team's box; a legend too (once)
   let joined = null;
@@ -407,7 +412,51 @@ function summary(got) {
 }
 
 // ---------------------------------------------------------------- the shop
+// the potions running, with the time they have left (the top bar, every second)
+const mmss = (ms) => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function paintBuffs() { const e = document.getElementById('buffs'); if (!e) return; e.innerHTML = running().map((r) => `<span class="buff" title="${ITEMS[r.id].name[LANG === 'en' ? 1 : 0]}">${ITEMS[r.id].icon}${mmss(r.left)}</span>`).join(''); }
+setInterval(paintBuffs, 1000);
+const iname = (id) => ITEMS[id].name[LANG === 'en' ? 1 : 0], idesc = (id) => ITEMS[id].desc[LANG === 'en' ? 1 : 0];
+const NOBUY = { coins: ['金幣不夠', 'Not enough coins'], stack: [`一種最多帶 ${STACK} 個`, `At most ${STACK} of a kind`], full: ['背包滿了：先用掉一些，或擴充背包', 'The bag is full: use something or make it bigger'] };
+function medShop(w) {
+  w.append(h('h2', '', L('藥品店', 'Medicines')), h('div', 'small', L(`買來的東西放進背包（🎒 ${bagUsed()}/${bagSlots()} 格，每格一種，最多 ${STACK} 個）。點上方的 🎒 使用。`, `What you buy goes in the bag (🎒 ${bagUsed()}/${bagSlots()} slots, one kind each, up to ${STACK}). Tap 🎒 at the top to use it.`)));
+  const g = h('div', 'meds');
+  for (const id of ITEM_IDS) {
+    const it = ITEMS[id], c = h('div', 'panel med', `<div class="mi">${it.icon}</div><div class="mt"><b>${iname(id)}</b> <span class="small">×${have(id)}</span><div class="small">${idesc(id)}</div></div>`);
+    const b = h('button', 'btn gold', `🪙 ${fmt(it.price)}`); b.disabled = S.coins < it.price;
+    b.onclick = () => { const why = buyItem(id); if (why) { toast(L(...NOBUY[why])); return; } sfx('chest'); toast(`${it.icon} ${iname(id)} +1`); render(); };
+    c.append(b); g.append(c);
+  }
+  w.append(g, h('div', '', '<br>'));
+}
+// the bag: its slots, what is in them, using it; more slots for coins
+function bagModal() {
+  const box = h('div', '', `<h2>🎒 ${L('背包', 'Bag')} <span class="small">${bagUsed()}/${bagSlots()}</span></h2>`);
+  const g = h('div', 'bag'), held = ITEM_IDS.filter((id) => have(id));
+  for (let i = 0; i < bagSlots(); i++) {
+    const id = held[i], s = h('div', 'slot' + (id ? ' full' : ''), id ? `<div class="mi">${ITEMS[id].icon}</div><div class="n">×${have(id)}</div><div class="small">${iname(id)}</div>` : '');
+    if (id) s.onclick = () => { m.remove(); itemModal(id); };
+    g.append(s);
+  }
+  box.append(g);
+  const rs = running(); if (rs.length) box.append(h('div', 'small', `<br>${L('生效中：', 'Running: ')}` + rs.map((r) => `${ITEMS[r.id].icon} ${iname(r.id)} ${mmss(r.left)}`).join('　')));
+  if (bagSlots() < BAG_MAX) { const x = h('button', 'btn alt', `${L('擴充背包 +2 格', 'Bigger bag +2 slots')} 🪙${fmt(expandCost())}`); x.style.marginTop = '12px'; x.disabled = S.coins < expandCost(); x.onclick = () => { if (expandBag()) { sfx('chest'); m.remove(); render(); bagModal(); } }; box.append(h('div', '', ''), x); }
+  const m = modal(box);
+}
+function itemModal(id) {
+  const it = ITEMS[id], box = h('div', '', `<h2>${it.icon} ${iname(id)} <span class="small">×${have(id)}</span></h2><div class="small">${idesc(id)}</div><br>`);
+  if (it.buff) {
+    const b = h('button', 'btn', L('使用', 'Use')); b.onclick = () => { if (useItem(id)) { sfx('heal'); toast(`${it.icon} ${iname(id)}！`); m.remove(); render(); } }; box.append(b);
+  } else if (id === 'candy') {
+    // which monster: the team first, then the strongest
+    const list = [...S.mons].sort((a, b) => (S.team.includes(b.uid) - S.team.includes(a.uid)) || power(b) - power(a)), g = h('div', 'grid');
+    for (const mo of list.slice(0, 24)) { const B = MON[mo.id], cap = RARITY[B.ra].cap, c = card(B, mo, mo.lv >= cap ? ' unseen' : ''); c.onclick = () => { if (useItem('candy', mo)) { sfx('chest'); toast(L(`${B.name} 升到 Lv ${mo.lv}！`, `${B.name} is now Lv ${mo.lv}!`)); m.remove(); render(); } else toast(L('已經是等級上限', 'Already at its cap')); }; g.append(c); }
+    box.append(h('div', 'small', L('選一隻怪物：', 'Pick a monster:')), g);
+  } else box.append(h('div', 'small', L('不用按：放在背包裡，戰鬥時自動生效。', 'Nothing to press: it works from the bag in a fight.')));
+  const m = modal(box);
+}
 function shopTab(w) {
+  medShop(w);
   restock(); save();
   w.append(h('h2', '', L('怪物商店', 'Monster Shop')), h('div', 'small', L('直接用金幣買怪物。每打贏五場會進新貨，也可以花錢立刻換一批。', 'Buy monsters for coins. New stock every five wins, or restock now for a fee.')));
   w.append(h('div', '', '<br>'));

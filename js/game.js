@@ -1,7 +1,7 @@
 // The tamer's state and the rules that change it: coins, the monsters owned (each with its level, experience and
 // stars), the team of five, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
 // training, selling, the rewards of a fight. Saved in the browser.
-import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS } from './data.js?v=23';
+import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS } from './data.js?v=24';
 
 const KEY = 'prismdice-save-v1';
 export const S = { earned: 0, visited: { meadow: 1 }, pos: null, coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
@@ -23,7 +23,10 @@ export const power = (m) => { const s = stats(m); return Math.round(s.hp / 10 + 
 export const teamPower = () => S.team.map(byUid).filter(Boolean).reduce((a, m) => a + power(m), 0);
 export const byUid = (u) => S.mons.find((m) => m.uid === u);
 // a field trait's total over the team, as a fraction (luck, money, study, treasure)
-export const teamBonus = (k) => S.team.map(byUid).filter(Boolean).reduce((a, m) => a + (MON[m.id].trait === k ? MON[m.id].tv : 0), 0) / 100;
+// (and a potion from the bag adds its share while it lasts: items.js)
+export const teamBonus = (k) => S.team.map(byUid).filter(Boolean).reduce((a, m) => a + (MON[m.id].trait === k ? MON[m.id].tv : 0), 0) / 100 + buffV(k);
+// a running potion's strength (0 when none): luck, money, study, atk, shield, six
+export const buffV = (k) => { const b = S.buffs && S.buffs[k]; return b && b.until > Date.now() ? b.v : 0; };
 export const trainCost = (m) => Math.round(8 * m.lv * m.lv * ({ N: 1, R: 1.4, SR: 2, SSR: 3, UR: 4.5 })[MON[m.id].ra]);
 export const sellPrice = (m) => Math.round(RARITY[MON[m.id].ra].sell * (1 + m.lv * 0.06) * (1 + (m.star || 0) * 0.5));
 

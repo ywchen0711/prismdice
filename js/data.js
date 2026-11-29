@@ -1,6 +1,6 @@
 // The rules as tables: the eight elements and which beats which, the five rarities, the five dice, the eight lands.
 import { bilingual } from './i18n.js';
-import { MONSTERS } from './monsters.js?v=23';
+import { MONSTERS } from './monsters.js?v=24';
 
 export const ELEMENTS = bilingual({
   fire: { name: ['火', 'Fire'], color: '#ff7a3c', icon: '🔥', strong: ['grass', 'ice'], weak: ['water', 'earth'] },
