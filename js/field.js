@@ -39,17 +39,18 @@ export class Field {
     const stone = new THREE.MeshLambertMaterial({ color: 0xd8e8ff, emissive: 0x204060 });
     this.homes = W.homes.map((h) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 6), stone); o.position.set(h.pos[0], h.pos[1] + 0.8, h.pos[2]); this.g.add(o); return { id: h.id, pos: V(...h.pos), o, name: REGIONS[regionAt(h.pos[0], h.pos[2])] ? REGIONS[regionAt(h.pos[0], h.pos[2])].name : ['', ''] }; });
     this.legends = W.crystals.slice(0, 8).map((c, i) => ({ id: LEGENDS[i], pos: V(...c.pos), legend: true, tier: tierAt(c.pos[0], c.pos[2]) || 'temple' }));
-    for (const L of this.legends) { L.o = this.sprite(L.id, 2.6); L.o.position.copy(L.pos); this.g.add(L.o); const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 32), new THREE.MeshBasicMaterial({ color: 0xff7ac8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(L.pos).add(V(0, 0.05, 0)); this.g.add(ring); L.ring = ring; }
+    for (const L of this.legends) { L.o = this.sprite(L.id, 1.9); L.o.position.copy(L.pos); this.g.add(L.o); const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 32), new THREE.MeshBasicMaterial({ color: 0xff7ac8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(L.pos).add(V(0, 0.05, 0)); this.g.add(ring); L.ring = ring; }
     this.start = (() => { const h = W.homes.find((x) => x.id === 'h_hearth'); return V(h.pos[0] + 2, h.pos[1], h.pos[2] + 2); })();
     this.P = { x: this.start.x, y: this.start.y, z: this.start.z, vy: 0, ground: true, yaw: 0, safe: [this.start.x, this.start.y, this.start.z] };
-    this.cam = { yaw: Math.PI, pitch: 0.55, dist: 11 };
+    this.cam = { yaw: Math.PI, pitch: 0.55, dist: 13 };
     setupInput(this.st.R.domElement);
     this.ready = true;
   }
   get pos() { return V(this.P.x, this.P.y, this.P.z); }
   sprite(id, size) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(this.art(id)), transparent: true, alphaTest: 0.08 })); sp.center.set(0.5, 0.02);
-    const s = size || { N: 1.2, R: 1.35, SR: 1.5, SSR: 1.7, UR: 1.95 }[MON[id].ra]; sp.scale.set(s, s, 1); sp.userData.s = s; return sp;
+    // (about a block high, as the land's own scale)
+    const s = size || { N: 0.85, R: 0.95, SR: 1.05, SSR: 1.2, UR: 1.35 }[MON[id].ra]; sp.scale.set(s, s, 1); sp.userData.s = s; return sp;
   }
   // ---------------------------------------------------------------- the land in chunks around the team
   updateChunks(budget = 6) {
@@ -127,9 +128,9 @@ export class Field {
       } else {   // (the meadows: gentle by the first village, harder the farther out)
         const fromHome = this.start ? Math.hypot(x - this.start.x, z - this.start.z) : 99;
         stage = tier === 'meadow' ? Math.max(1, Math.min(9, Math.floor(fromHome / 22))) : 1 + Math.floor(Math.random() * 9); lineup = foes(tier, stage); id = lineup[0].id; }
-      const o = this.sprite(id, rare ? 1.9 : undefined); o.position.set(x, y, z); this.g.add(o);
+      const o = this.sprite(id, rare ? 1.3 : undefined); o.position.set(x, y, z); this.g.add(o);
       const w = { tier, stage, lineup, id, o, home: V(x, y, z), pos: V(x, y, z), ph: Math.random() * 6, wait: Math.random() * 3, aim: null, rare };
-      if (rare) { const glow = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; o.add(glow); w.glow = glow; }
+      if (rare) { const glow = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; o.add(glow); w.glow = glow; }
       this.wild.push(w); return w;
     }
     return null;
