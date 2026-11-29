@@ -60,6 +60,13 @@ export class Field {
     this.homes = W.homes.map((h) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 6), stone); o.position.set(h.pos[0], h.pos[1] + 0.8, h.pos[2]); this.g.add(o); return { id: h.id, pos: V(...h.pos), o, name: REGIONS[regionAt(h.pos[0], h.pos[2])] ? REGIONS[regionAt(h.pos[0], h.pos[2])].name : ['', ''] }; });
     this.legends = W.crystals.slice(0, 8).map((c, i) => ({ id: LEGENDS[i], pos: V(...c.pos), legend: true, tier: tierAt(c.pos[0], c.pos[2]) || 'temple' }));
     for (const L of this.legends) { L.o = this.sprite(L.id, 1.9); L.o.position.copy(L.pos); this.g.add(L.o); const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 32), new THREE.MeshBasicMaterial({ color: 0xff7ac8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(L.pos).add(V(0, 0.05, 0)); this.g.add(ring); L.ring = ring; }
+    // two (or more) home stones in one region: each named with the side of the region it is on
+    const DIRS = [['東', 'East'], ['東南', 'Southeast'], ['南', 'South'], ['西南', 'Southwest'], ['西', 'West'], ['西北', 'Northwest'], ['北', 'North'], ['東北', 'Northeast']];
+    for (const nm of new Set(this.homes.map((h) => h.name[0]))) {
+      const same = this.homes.filter((h) => h.name[0] === nm); if (same.length < 2 || !nm) continue;
+      const cx = same.reduce((a, h) => a + h.pos.x, 0) / same.length, cz = same.reduce((a, h) => a + h.pos.z, 0) / same.length;
+      for (const h of same) { const d = DIRS[((Math.round(Math.atan2(h.pos.z - cz, h.pos.x - cx) / (Math.PI / 4)) % 8) + 8) % 8]; h.name = [`${h.name[0]}·${d[0]}`, `${h.name[1]} (${d[1]})`]; }
+    }
     // a portal beside every home stone: a ring of light on a free spot a few steps away (step in to travel)
     const ringMat = new THREE.MeshBasicMaterial({ color: 0xb48cff }), discMat = new THREE.MeshBasicMaterial({ color: 0x8a5cff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
     this.portals = [];
@@ -202,15 +209,24 @@ export class Field {
       const tier = TIER[regionAt3(x, y, z)]; if (!tier) continue;
       // rarer things live higher up
       const Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), rare = Math.random() < 0.03 * (1 + luck) * (y > 26 ? 3 : y > 18 ? 1.8 : 1);
+      const fromStart = this.start ? Math.hypot(x - this.start.x, z - this.start.z) : 99;
+      // now and then a boss: a pack led by one rarer and well above the land's level (one at a time, not by the first village)
+      const boss = !rare && fromStart > 60 && !this.wild.some((q) => q.boss) && Math.random() < 0.05;
       let lineup, id, stage = 9;
-      if (rare) {   // a rare one: rarer than its land's kind, alone and shining
+      // a pack of the land's kind with a leader in the middle
+      const led = (lid, lv, up) => { const f = foes(tier, 9); while (f.length < 5) f.push({ ...f[0], uid: -1 - f.length }); f.forEach((q) => { q.lv += up; q.boss = false; }); f[2] = { uid: -3, id: lid, lv, star: boss ? 1 : 0, boss: true }; return f; };
+      if (rare) {   // a rare one: rarer than its land's kind, shining, with an escort
         const ra = RARITIES[Math.min(4, Math.max(2, Math.floor(ti / 2) + 2 + (Math.random() < 0.2 ? 1 : 0)))], pool = MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : MONSTERS.filter((m) => m.ra === ra));
-        id = pick[Math.floor(Math.random() * pick.length)].id; lineup = [{ uid: -1, id, lv: Z.lv[1] + 2, star: 0, boss: true }];
+        id = pick[Math.floor(Math.random() * pick.length)].id; lineup = led(id, Z.lv[1] + 2, 0);
+      } else if (boss) {
+        const ra = RARITIES[Math.min(4, RARITIES.indexOf(Z.boss) + (Math.random() < 0.25 ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : MONSTERS.filter((m) => m.ra === ra));
+        id = pick[Math.floor(Math.random() * pick.length)].id; lineup = led(id, Z.lv[1] + 5 + Math.floor(Math.random() * 3), 2);
       } else {   // (the meadows: gentle by the first village, harder the farther out)
         const fromHome = this.start ? Math.hypot(x - this.start.x, z - this.start.z) : 99;
         stage = tier === 'meadow' ? Math.max(1, Math.min(9, Math.floor(fromHome / 22))) : 1 + Math.floor(Math.random() * 9); lineup = foes(tier, stage); id = lineup[0].id; }
-      const o = this.sprite(id, rare ? 1.3 : undefined); o.position.set(x, y, z); this.g.add(o);
-      const w = { tier, stage, lineup, id, o, home: V(x, y, z), pos: V(x, y, z), ph: Math.random() * 6, wait: Math.random() * 3, aim: null, rare, low: deepDown || sea };
+      const o = this.sprite(id, boss ? 1.8 : rare ? 1.3 : undefined); o.position.set(x, y, z); this.g.add(o);
+      const w = { tier, stage, lineup, id, o, home: V(x, y, z), pos: V(x, y, z), ph: Math.random() * 6, wait: Math.random() * 3, aim: null, rare, boss, low: deepDown || sea };
+      if (boss) { const ring = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 28), new THREE.MeshBasicMaterial({ color: 0xff4060, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; o.add(ring); w.glow = ring; if (this.onBoss) this.onBoss(w); }
       if (rare) { const glow = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; o.add(glow); w.glow = glow; }
       this.wild.push(w); return w;
     }

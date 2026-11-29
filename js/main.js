@@ -6,7 +6,7 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=19';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=19';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=20';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=21';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=5';
 import { Stage, Die } from './stage.js?v=19';
@@ -236,7 +236,9 @@ function meetLegend(Lg) { if (busy) return; const Z = ZONES[Lg.tier], top = Math
   const lineup = [at(att[0], 0, top - 4), at(sr[0], 1, top - 6), { uid: -3, id: Lg.id, lv: top, star: 2, boss: true }, at(sr[1], 3, top - 6), at(att[1], 4, top - 4)];
   world.paused = true; toast(L(`傳說之獸 ${MON[Lg.id].name} 出現了！`, `The legendary ${MON[Lg.id].name} appears!`)); setTimeout(() => go(Lg.tier, STAGES, { lineup, legend: Lg.id }), 900); }
 // meeting wild monsters (or a guardian) on the land: a fight
-function meet(w) { if (busy) return; world.paused = true; go(w.tier, w.rare ? STAGES : w.stage || 5, w); }
+function meet(w) { if (busy) return; world.paused = true; go(w.tier, w.rare || w.boss ? STAGES : w.stage || 5, w); }
+// a boss has come near: a warning
+world.onBoss = (w) => toast(`⚠️ ${L('附近出現了頭目', 'A boss is near')}：${MON[w.id].name} Lv ${w.lineup[2].lv}`);
 function render() {
   document.body.classList.toggle('exploring', tab === 'world' && !busy);
   if (busy) return;
@@ -265,7 +267,7 @@ function helpModal() {
     + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，五隻一隊自動戰鬥，打贏得金幣與經驗。野生怪物和你的怪物規則完全一樣，只是等級依地區而定。', 'Touch wild monsters to fight; five on a side fight by themselves; wins pay coins and experience. Wild monsters follow exactly your rules; only their levels depend on where they live.')}</li>
       <li>${L('金幣可以在「骰子」擲出新怪物（越貴越稀有，重複會升星），或在「商店」直接買。', 'Spend coins on dice (dearer dice roll rarer; duplicates gain stars) or buy in the shop.')}</li>
       <li>${L('離爐心村越遠、越高、越深，怪物越強、獎勵越多。村莊裡沒有怪物。', 'The farther from Hearthvale, the higher and the deeper, the stronger the monsters and the richer the rewards. Villages have none.')}</li>
-      <li>${L('✨ 發光的稀有怪物會躲你，追上打倒就加入。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters run from you: beat one and it joins. Eight legends wait in the hardest places.')}</li>
+      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. Eight legends wait in the hardest places.')}</li>
       <li>${L('每塊歸家石旁有一座🌀傳送門，走進去就能傳送到其他去過的地區（也可以從地圖點歸家石傳送）；戰敗會回到最後碰過的歸家石。', 'Beside every home stone stands a 🌀 portal: step in to travel to any region you have reached (or tap a home stone on the map); beaten, you wake at the last one.')}</li></ul>`)
     + sec(L('可以探索的地方', 'Places to explore'), `<ul><li>${L('金色光柱：攀爬難關，登頂寶箱有大獎。', 'Golden beams: climbs with big prizes at the top.')}</li>`
       + PLACES.map((p) => `<li>${p.icon} <b>${regionName(p.id) || p.id}</b>：${L(p.how[0], p.how[1])}${S.visited && S.visited[p.id] ? ' ✓' : ''}</li>`).join('') + `<li>${L('第一次發現秘境會得到獎勵。', 'Finding a hidden place the first time brings a reward.')}</li></ul>`)
@@ -337,11 +339,11 @@ async function go(z, stage, wild) {
   const team = S.team.map(byUid).filter(Boolean); if (!team.length) { toast(L('先到商店買隻怪物吧！', 'Buy a monster in the shop first!')); return; }
   S.zone = z;
   const fs = wild && wild.lineup ? wild.lineup : foes(z, stage); fs.forEach((f) => (S.seen[f.id] = 1));
-  const won = await battle(z, `${ZONES[z].name} · ${stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, team, fs, { music: stage === STAGES ? 'boss' : 'battle' });
+  const won = await battle(z, `${ZONES[z].name} · ${wild && wild.boss ? '⚠️ ' + L('頭目', 'Boss') : wild && wild.rare ? '✨ ' + L('稀有', 'Rare') : stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, team, fs, { music: stage === STAGES ? 'boss' : 'battle' });
   const r = reward(z, stage, won, {}); pushScore();
   // a rare one beaten joins the team's box; a legend too (once)
   let joined = null;
-  if (won && wild && wild.rare) { joined = gainExact({ id: wild.id, lv: wild.lineup[0].lv, star: 0 }); }
+  if (won && wild && wild.rare) { joined = gainExact({ id: wild.id, lv: wild.lineup.find((f) => f.boss).lv, star: 0 }); }
   if (won && wild && wild.legend) { S.legends = S.legends || {}; S.legends[wild.legend] = 1; joined = gainExact({ id: wild.legend, lv: wild.lineup.find((f) => f.boss).lv, star: 0 }); save(); }
   if (won && wild && wild.o) world.defeat(wild);
   if (won) jingle('victory'); else jingle('gameover');
