@@ -63,3 +63,42 @@ export { MONSTERS };
 export const byRarity = (ra) => MONSTERS.filter((m) => m.ra === ra);
 // a monster's picture (the chosen painting)
 export const art = (id) => `assets/mon/${id}.png`;
+
+// ---------------------------------------------------------------- traits: one for each monster, stronger the rarer it is
+// field traits count while the monster is in the team (luck, money, study, treasure); the rest work in fights
+export const TRAITS = bilingual({
+  luck: { name: ['幸運', 'Lucky'], desc: ['稀有怪物更常出現、寶箱更豐厚、擲骰有機會升一級稀有度', 'Rare monsters appear more, chests give more, and a roll may come up one rarity higher'], base: 6, unit: '%', field: true },
+  money: { name: ['招財', 'Wealth'], desc: ['戰鬥獲得的金幣增加', 'More coins from every win'], base: 10, unit: '%', field: true },
+  study: { name: ['勤學', 'Studious'], desc: ['全隊獲得的經驗增加', 'More experience for the team'], base: 12, unit: '%', field: true },
+  treasure: { name: ['尋寶', 'Treasure Nose'], desc: ['寶箱金幣增加，地圖上會標出附近的寶箱', 'More coins from chests; nearby chests show on the map'], base: 20, unit: '%', field: true },
+  crit: { name: ['會心', 'Keen Eye'], desc: ['暴擊率提高', 'Higher critical chance'], base: 7, unit: '%' },
+  first: { name: ['先手', 'Quick Start'], desc: ['速度提高', 'Faster'], base: 12, unit: '%' },
+  regen: { name: ['再生', 'Regrowth'], desc: ['每回合回復生命', 'Heals a little every turn'], base: 4, unit: '%' },
+  counter: { name: ['反擊', 'Counter'], desc: ['受到攻擊時有機會反擊', 'May strike back when hit'], base: 18, unit: '%' },
+  dodge: { name: ['靈巧', 'Nimble'], desc: ['閃避率提高', 'Dodges more often'], base: 7, unit: '%' },
+  thorns: { name: ['荊棘', 'Thorns'], desc: ['反彈部分受到的傷害', 'Returns part of the damage taken'], base: 12, unit: '%' },
+  revive: { name: ['不屈', 'Stubborn'], desc: ['受到致命傷時有機會以 1 點生命撐住（每場一次）', 'May hold on at 1 HP from a fatal blow (once a fight)'], base: 25, unit: '%' },
+  double: { name: ['連擊', 'Double Hit'], desc: ['普通攻擊有機會打兩下', 'Plain attacks may hit twice'], base: 14, unit: '%' },
+  pierce: { name: ['破甲', 'Armour Break'], desc: ['無視部分防禦', 'Ignores part of the defence'], base: 20, unit: '%' },
+  guard: { name: ['堅守', 'Bulwark'], desc: ['開戰時獲得護盾', 'Starts each fight with a shield'], base: 12, unit: '%' },
+  drain: { name: ['吸取', 'Drain'], desc: ['造成傷害時回復生命', 'Heals by part of the damage dealt'], base: 10, unit: '%' },
+  rally: { name: ['鼓舞', 'Rally'], desc: ['全隊攻擊提高', 'Raises the whole team\'s attack'], base: 5, unit: '%' },
+  bulwark: { name: ['守護', 'Protector'], desc: ['全隊防禦提高', 'Raises the whole team\'s defence'], base: 7, unit: '%' },
+  haste: { name: ['疾風', 'Tailwind'], desc: ['全隊速度提高', 'Raises the whole team\'s speed'], base: 5, unit: '%' },
+}, ['name', 'desc']);
+const RMUL = { N: 1, R: 1.5, SR: 2.1, SSR: 3, UR: 4.2 };
+// the ones that suit a monster's look (the rest drawn from the fighting traits by its name)
+const THEME = {
+  pixiu: 'money', tianlu: 'money', goldscarab: 'money', goldcrow: 'money', roastmunk: 'money', diamondcrab: 'money', pearlclam: 'money', moltenhound: 'money', yellowdragon: 'money', jingle: 'money',
+  cloverbun: 'luck', ninecolordeer: 'luck', koiling: 'luck', jaderabbit: 'luck', rainbowsnail: 'luck', starbit: 'luck', rainbowunicorn: 'luck', qilin: 'luck', fenghuang: 'luck', ladybop: 'luck', lumifly: 'luck',
+  molekin: 'treasure', fennec: 'treasure', pangolin: 'treasure', gemhog: 'treasure', lanternmoth: 'treasure', jerboa: 'treasure', gemdrake: 'treasure', taotie: 'treasure', crowlet: 'treasure', shellcrab: 'treasure',
+  grimoire: 'study', baize: 'study', starowl: 'study', snowowl: 'study', owlspark: 'study', doveling: 'study', bulby: 'study', ginsengling: 'regen',
+  cactubby: 'thorns', sparkhog: 'thorns', vinesnake: 'thorns', webby: 'thorns', treelet: 'regen', mushie: 'regen', jianmu: 'regen', divineox: 'regen', sproutling: 'regen',
+  stonelion: 'counter', drumbear: 'rally', drumcat: 'rally', leize: 'rally', blazefoal: 'haste', stormhawk: 'haste', zapfox: 'first', thunderpard: 'first', flicktail: 'first',
+  rocktortoise: 'guard', glaciturtle: 'guard', tidetortoise: 'guard', blacktortoise: 'bulwark', baxia: 'bulwark', grovetortoise: 'bulwark', mountainbear: 'guard',
+  batling: 'drain', shadowdrake: 'drain', dreamtapir: 'drain', nightwolf: 'double', ninefire: 'double', whitetiger: 'pierce', qiongqi: 'pierce', taowu: 'crit', hundun: 'revive', abyssdragon: 'revive', torchdragon: 'crit', phoenette: 'revive', vermilion: 'revive', icephoenix: 'revive', thunderphoenix: 'revive',
+};
+const FIGHT = ['crit', 'first', 'regen', 'counter', 'dodge', 'thorns', 'revive', 'double', 'pierce', 'guard', 'drain', 'rally', 'bulwark', 'haste', 'luck', 'money', 'study', 'treasure'];
+const hashS = (t) => [...t].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 7);
+for (const m of MONSTERS) { const k = THEME[m.id] || FIGHT[hashS(m.id) % FIGHT.length]; m.trait = k; m.tv = Math.round(TRAITS[k].base * RMUL[m.ra]); }
+export const traitText = (m) => `${TRAITS[m.trait].name} +${m.tv}${TRAITS[m.trait].unit}`;

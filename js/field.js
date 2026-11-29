@@ -1,0 +1,177 @@
+// The great land: 晶境漫遊's whole world (1290 x 966 blocks, 64 high: meadows, forests, a marsh, a mushroom grove, a
+// lake, the coast, a red mesa, a volcano, an old capital's ruins, grey mountains, a frozen plain, the Prism Spire and
+// the isles of the Eastern Sea), built in chunks around the team as it goes. Walk, step up a block, jump, swim the
+// lakes and the sea. Wild monsters live everywhere outside the villages, the stronger the farther and the higher;
+// now and then a rare one shines (beat it and it joins you). Chests hide in hard places; home stones, once touched,
+// let you come back; and on the eight hardest-to-reach spots of the land wait the eight legendary beasts.
+import * as THREE from 'three';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, solid, seeThrough, B, regionAt, REGIONS, ground } from './pw/world.js';
+import { input, setupInput, pollInput, endInput } from './pw/input.js';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js';
+import { foes } from './game.js';
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// which band of monsters each region holds (villages and the docks: none)
+export const TIER = { meadow: 'meadow', lake: 'meadow', forest: 'forest', mistfen: 'forest', sporewood: 'forest', coast: 'coast', coral: 'coast', eastsea: 'coast', mesa: 'volcano', ember: 'volcano',
+  mountain: 'frost', rimefield: 'frost', ruins: 'mine', deepholm: 'mine', deep: 'mine', clock: 'temple', clocktower: 'temple', cloud: 'temple', spire: 'temple', vael: 'abyss', abyss: 'abyss', noonhall: 'abyss' };
+export const tierAt = (x, z) => TIER[regionAt(x, z)] || null;
+// the eight legendary beasts and where they wait (the old crystals' places, each hard to reach)
+const LEGENDS = ['jianmu', 'leviathan', 'goldcrow', 'leize', 'yellowdragon', 'torchdragon', 'glacierking', 'abyssdragon'];
+const texCache = {};
+const tex = (url) => { if (!texCache[url]) { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; texCache[url] = t; } return texCache[url]; };
+const fluid = (id) => id === B.water || id === B.lava;
+const PW = 0.3, PH = 1.5;
+
+export class Field {
+  constructor(st, art) { this.st = st; this.art = art; this.g = new THREE.Group(); this.g.visible = false; st.scene.add(this.g); this.chunks = new Map(); this.wild = []; this.team = []; this.trail = []; this.paused = true; this.ready = false; this.cool = 0; this.sweep = 0; this.spawnT = 0; }
+  // ---------------------------------------------------------------- the world, once
+  async build(say) {
+    const info = await (await fetch('assets/tex/blocks.json')).json(), t = await new THREE.TextureLoader().loadAsync('assets/tex/blocks.png');
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false;
+    setAtlas(info); say && say(); await new Promise((r) => setTimeout(r, 40));
+    generate();
+    this.mat = new THREE.MeshLambertMaterial({ map: t, vertexColors: true });
+    const water = new THREE.Mesh(new THREE.PlaneGeometry(WX * 3, WZ * 3).translate(WX / 2, -WZ / 2, 0), new THREE.MeshPhongMaterial({ color: 0x2f7fd8, specular: 0x9fd8ff, shininess: 60, transparent: true, opacity: 0.78 }));
+    water.rotation.x = -Math.PI / 2; water.position.y = SEA + 0.82; this.g.add(water);
+    // chests, home stones, the legends' shrines
+    const chestG = new THREE.BoxGeometry(0.8, 0.6, 0.6), lidG = new THREE.BoxGeometry(0.84, 0.18, 0.64), wood = new THREE.MeshLambertMaterial({ color: 0x9a5a2a }), gold = new THREE.MeshLambertMaterial({ color: 0xffcc40, emissive: 0x402800 });
+    this.chests = W.chests.map((c) => { const o = new THREE.Group(), b = new THREE.Mesh(chestG, wood), l = new THREE.Mesh(lidG, gold); b.position.y = 0.3; l.position.y = 0.66; o.add(b, l); o.position.set(...c.pos); o.visible = false; this.g.add(o); return { id: c.id, pos: V(...c.pos), o }; });
+    const stone = new THREE.MeshLambertMaterial({ color: 0xd8e8ff, emissive: 0x204060 });
+    this.homes = W.homes.map((h) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 6), stone); o.position.set(h.pos[0], h.pos[1] + 0.8, h.pos[2]); this.g.add(o); return { id: h.id, pos: V(...h.pos), o, name: REGIONS[regionAt(h.pos[0], h.pos[2])] ? REGIONS[regionAt(h.pos[0], h.pos[2])].name : ['', ''] }; });
+    this.legends = W.crystals.slice(0, 8).map((c, i) => ({ id: LEGENDS[i], pos: V(...c.pos), legend: true, tier: tierAt(c.pos[0], c.pos[2]) || 'temple' }));
+    for (const L of this.legends) { L.o = this.sprite(L.id, 2.6); L.o.position.copy(L.pos); this.g.add(L.o); const ring = new THREE.Mesh(new THREE.RingGeometry(1.1, 1.4, 32), new THREE.MeshBasicMaterial({ color: 0xff7ac8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(L.pos).add(V(0, 0.05, 0)); this.g.add(ring); L.ring = ring; }
+    this.start = (() => { const h = W.homes.find((x) => x.id === 'h_hearth'); return V(h.pos[0] + 2, h.pos[1], h.pos[2] + 2); })();
+    this.P = { x: this.start.x, y: this.start.y, z: this.start.z, vy: 0, ground: true, yaw: 0, safe: [this.start.x, this.start.y, this.start.z] };
+    this.cam = { yaw: Math.PI, pitch: 0.55, dist: 11 };
+    setupInput(this.st.R.domElement);
+    this.ready = true;
+  }
+  get pos() { return V(this.P.x, this.P.y, this.P.z); }
+  sprite(id, size) {
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(this.art(id)), transparent: true, alphaTest: 0.08 })); sp.center.set(0.5, 0.02);
+    const s = size || { N: 1.2, R: 1.35, SR: 1.5, SSR: 1.7, UR: 1.95 }[MON[id].ra]; sp.scale.set(s, s, 1); sp.userData.s = s; return sp;
+  }
+  // ---------------------------------------------------------------- the land in chunks around the team
+  updateChunks(budget = 6) {
+    const view = matchMedia('(pointer: coarse)').matches ? 64 : 88, CR = Math.ceil(view / CHUNK) + 1, pcx = Math.floor(this.P.x / CHUNK), pcz = Math.floor(this.P.z / CHUNK), t0 = performance.now();
+    if (!this.offs || this.offs.cr !== CR) { this.offs = []; for (let dz = -CR; dz <= CR; dz++) for (let dx = -CR; dx <= CR; dx++) if (Math.hypot(dx, dz) <= CR) this.offs.push([dx, dz]); this.offs.sort((a, b) => Math.hypot(...a) - Math.hypot(...b)); this.offs.cr = CR; }
+    for (const [dx, dz] of this.offs) {
+      const cx = pcx + dx, cz = pcz + dz; if (cx < 0 || cz < 0 || cx * CHUNK >= WX || cz * CHUNK >= WZ) continue;
+      const k = cx + ',' + cz; if (this.chunks.has(k)) continue;
+      const m = new THREE.Mesh(buildChunk(cx, cz), this.mat); m.userData.c = [cx, cz]; this.g.add(m); this.chunks.set(k, m);
+      if (performance.now() - t0 > budget) break;
+    }
+    if (++this.sweep % 40 === 0) for (const [k, m] of this.chunks) { const [cx, cz] = m.userData.c; if (Math.hypot(cx - pcx, cz - pcz) > CR + 2) { this.g.remove(m); m.geometry.dispose(); this.chunks.delete(k); } }
+    this.st.scene.fog = new THREE.Fog(this.st.scene.background, view * 0.55, view * 0.95);
+  }
+  // ---------------------------------------------------------------- the team
+  setTeam(ids) {
+    for (const t of this.team) this.g.remove(t.o); this.team = ids.map((id) => ({ id, o: this.sprite(id) }));
+    this.trail = Array.from({ length: 40 }, () => this.pos); this.team.forEach((t) => this.g.add(t.o));
+  }
+  place(p) { Object.assign(this.P, { x: p.x, y: p.y, z: p.z, vy: 0 }); this.P.safe = [p.x, p.y, p.z]; this.trail = this.trail.map(() => this.pos); this.cool = 1.5; for (const w of this.wild) this.g.remove(w.o); this.wild = []; }
+  warpHome(id) { const h = this.homes.find((x) => x.id === id); if (h) this.place(V(h.pos.x + 1.2, h.pos.y, h.pos.z + 1.2)); }
+  blocked(x, y, z) {
+    for (const bx of [Math.floor(x - PW), Math.floor(x + PW)]) for (const bz of [Math.floor(z - PW), Math.floor(z + PW)]) for (let by = Math.floor(y + 0.01); by <= Math.floor(y + PH - 0.01); by++) { const id = get(bx, by, bz); if (solid(id) || id === B.lava) return true; }
+    return false;
+  }
+  inWater() { return get(Math.floor(this.P.x), Math.floor(this.P.y + 0.3), Math.floor(this.P.z)) === B.water; }
+  move(dt) {
+    const P = this.P, swim = this.inWater(), sp = (swim ? 3.8 : input.held('run') ? 8.5 : 5.8) * dt, mx = input.move.x, mz = input.move.z, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw);
+    const dx = (-mz * sin - mx * cos) * sp, dz = (-mz * cos + mx * sin) * sp, moving = Math.hypot(dx, dz) > 1e-4;
+    if (moving) P.yaw = Math.atan2(dx, dz);
+    for (const [ax, az] of [[dx, 0], [0, dz]]) {
+      if (!ax && !az) continue;
+      if (!this.blocked(P.x + ax, P.y, P.z + az)) { P.x += ax; P.z += az; continue; }
+      // a step of one block is walked up (and climbed out of the water)
+      if ((P.ground || swim) && !this.blocked(P.x + ax, P.y + 1.01, P.z + az) && !this.blocked(P.x, P.y + 1.01, P.z)) { P.y += 1.01; P.x += ax; P.z += az; }
+    }
+    if (swim) {   // afloat: no falling, a gentle bob at the surface; a jump climbs out
+      P.vy = 0; const surf = SEA + 0.15; if (P.y < surf) P.y = Math.min(surf, P.y + dt * 3); if (input.pressed('jump')) { P.vy = 8; P.ground = false; }
+    }
+    P.coyote = P.ground ? 0.12 : (P.coyote || 0) - dt; P.jumpBuf = input.pressed('jump') ? 0.15 : (P.jumpBuf || 0) - dt;
+    if (!swim && P.coyote > 0 && P.jumpBuf > 0 && P.vy <= 0.5) { P.vy = 10; P.ground = false; P.coyote = 0; P.jumpBuf = 0; }
+    if (!swim || P.vy > 0) {
+      P.vy -= 24 * dt; const ny = P.y + P.vy * dt;
+      if (this.blocked(P.x, ny, P.z)) { if (P.vy < 0) { P.y = Math.floor(ny) + 1; P.ground = true; } P.vy = 0; } else { P.y = ny; P.ground = false; }
+    } else P.ground = false;
+    const here = get(Math.floor(P.x), Math.floor(P.y + 0.2), Math.floor(P.z));
+    if (here === B.lava || P.y < -2) { [P.x, P.y, P.z] = P.safe; P.vy = 0; this.onToast && this.onToast('lava'); }
+    else if (P.ground && !fluid(get(Math.floor(P.x), Math.floor(P.y - 1), Math.floor(P.z)))) P.safe = [P.x, P.y, P.z];
+    if (moving) { this.trail.unshift(this.pos); this.trail.length = 40; }
+    const t = this.st.t;
+    this.team.forEach((m, i) => { const p = this.trail[Math.min(39, i * 8)]; m.o.position.set(p.x, p.y + (moving && !swim ? Math.abs(Math.sin(t * 12 + i)) * 0.18 : swim ? Math.sin(t * 3 + i) * 0.08 - 0.25 : 0), p.z); });
+  }
+  camera(dt) {
+    const c = this.cam; c.yaw += input.look; c.dist = Math.max(4, Math.min(26, c.dist + input.zoom * 1.2)); c.pitch = Math.max(-0.2, Math.min(1.4, c.pitch + input.lookY));
+    const tx = this.P.x, ty = this.P.y + 1.3, tz = this.P.z; let cx, cy, cz;
+    const at = (d) => { cx = tx - Math.sin(c.yaw) * Math.cos(c.pitch) * d; cz = tz - Math.cos(c.yaw) * Math.cos(c.pitch) * d; cy = ty + Math.sin(c.pitch) * d; };
+    const clear = () => { const a = get(Math.floor(cx), Math.floor(cy), Math.floor(cz)), b = get(Math.floor(cx), Math.floor(cy - 0.3), Math.floor(cz)); return (!solid(a) || seeThrough(a)) && (!solid(b) || seeThrough(b)); };
+    let d = 1.2; for (let s = 1.6; s <= c.dist + 1e-6; s += 0.4) { at(s); if (!clear()) break; d = s; } at(d);
+    const k = Math.min(1, dt * 8), cam = this.st.cam; cam.position.x += (cx - cam.position.x) * k; cam.position.y += (cy - cam.position.y) * k; cam.position.z += (cz - cam.position.z) * k;
+    this.st.camAt = V(tx, ty, tz);
+  }
+  // ---------------------------------------------------------------- wild monsters: kept around the team, the land's own kind
+  spawnNear(luck) {
+    const P = this.P;
+    for (let tries = 0; tries < 12; tries++) {
+      const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 34, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
+      if (x < 2 || z < 2 || x > WX - 3 || z > WZ - 3) continue;
+      const tier = tierAt(x, z); if (!tier) continue;
+      const y = ground(x, z), under = get(Math.floor(x), y - 1, Math.floor(z)); if (fluid(under) || y <= SEA) continue;
+      const Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), rare = Math.random() < 0.03 * (1 + luck);
+      let lineup, id, stage = 9;
+      if (rare) {   // a rare one: rarer than its land's kind, alone and shining
+        const ra = RARITIES[Math.min(4, Math.max(2, Math.floor(ti / 2) + 2 + (Math.random() < 0.2 ? 1 : 0)))], pool = MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : MONSTERS.filter((m) => m.ra === ra));
+        id = pick[Math.floor(Math.random() * pick.length)].id; lineup = [{ uid: -1, id, lv: Z.lv[1] + 2, star: 0, boss: true }];
+      } else {   // (the meadows: gentle by the first village, harder the farther out)
+        const fromHome = this.start ? Math.hypot(x - this.start.x, z - this.start.z) : 99;
+        stage = tier === 'meadow' ? Math.max(1, Math.min(9, Math.floor(fromHome / 22))) : 1 + Math.floor(Math.random() * 9); lineup = foes(tier, stage); id = lineup[0].id; }
+      const o = this.sprite(id, rare ? 1.9 : undefined); o.position.set(x, y, z); this.g.add(o);
+      const w = { tier, stage, lineup, id, o, home: V(x, y, z), pos: V(x, y, z), ph: Math.random() * 6, wait: Math.random() * 3, aim: null, rare };
+      if (rare) { const glow = new THREE.Mesh(new THREE.RingGeometry(0.6, 0.85, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; o.add(glow); w.glow = glow; }
+      this.wild.push(w); return w;
+    }
+    return null;
+  }
+  defeat(w) { this.g.remove(w.o); this.wild = this.wild.filter((x) => x !== w); }
+  update(dt, cb) {
+    if (this.paused || !this.ready) { endInput(); return; }
+    pollInput(dt); this.move(dt); this.camera(dt); endInput(); this.updateChunks();
+    const P = this.P, t = this.st.t, me = this.pos;
+    const reg = regionAt(P.x, P.z); if (reg !== this.reg) { this.reg = reg; cb.region(reg); }
+    // wild ones: some more when there are few, the far ones go
+    if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.6; if (this.wild.length < 16) this.spawnNear(cb.luck()); }
+    if (this.cool > 0) this.cool -= dt;
+    for (const w of [...this.wild]) {
+      const d = w.pos.distanceTo(me);
+      if (d > 75) { this.defeat(w); continue; }
+      w.wait -= dt; const near = d < 7;
+      // rare ones keep their distance; the rest come over when the team is near
+      if (near && w.rare) { w.aim = w.pos.clone().add(w.pos.clone().sub(me).setY(0).normalize().multiplyScalar(3)); }
+      else if (near) w.aim = me.clone(); else if (w.wait <= 0) { w.aim = w.home.clone().add(V((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8)); w.wait = 2 + Math.random() * 3; }
+      if (w.aim) { const v = w.aim.clone().sub(w.pos).setY(0), L = v.length(); if (L > 0.1) { v.multiplyScalar(Math.min(L, (w.rare ? 3.2 : near ? 2.4 : 1.2) * dt) / L); const nx = w.pos.x + v.x, nz = w.pos.z + v.z, ny = ground(nx, nz);
+        if (Math.abs(ny - w.pos.y) <= 1.2 && tierAt(nx, nz) && !fluid(get(Math.floor(nx), ny - 1, Math.floor(nz)))) { w.pos.set(nx, ny, nz); } else w.aim = null; } }
+      w.o.position.set(w.pos.x, w.pos.y + Math.abs(Math.sin(t * 6 + w.ph)) * 0.12, w.pos.z); if (w.glow) w.glow.rotation.z += dt * 2;
+      if (this.cool <= 0 && d < 1.3) { this.cool = 2; cb.meet(w); return; }
+    }
+    // chests near by show (and open when touched); home stones and the legends
+    for (const c of this.chests) { const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); c.o.visible = d < 70 && !cb.opened(c.id); if (c.o.visible) { c.o.children[1].position.y = 0.66 + Math.sin(t * 3) * 0.03; if (d < 1.3 && Math.abs(c.pos.y - P.y) < 2) cb.chest(c); } }
+    for (const h of this.homes) { h.o.rotation.y += dt; if (Math.hypot(h.pos.x - P.x, h.pos.z - P.z) < 1.6 && Math.abs(h.pos.y - P.y) < 2.5) cb.home(h); }
+    for (const L of this.legends) { L.o.visible = !cb.beaten(L.id); L.ring.visible = L.o.visible; L.o.position.y = L.pos.y + Math.sin(t * 2) * 0.12; if (L.o.visible && this.cool <= 0 && L.pos.distanceTo(me) < 2.2) { this.cool = 2.5; cb.legend(L); return; } }
+  }
+  // ---------------------------------------------------------------- the map: the whole land drawn small, with home stones, legends and you
+  mapCanvas(size = 640) {
+    if (!this.mapImg) {
+      const s = 4, w = Math.ceil(WX / s), h = Math.ceil(WZ / s), c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), img = x.createImageData(w, h);
+      const COL = { [B.grass]: [96, 180, 80], [B.sand]: [230, 214, 150], [B.snow]: [240, 246, 255], [B.ice]: [190, 230, 255], [B.stone]: [140, 140, 150], [B.redsand]: [210, 110, 70], [B.redstone]: [170, 80, 60], [B.leaves]: [50, 130, 60], [B.water]: [60, 130, 220], [B.lava]: [255, 110, 30], [B.dirt]: [140, 100, 70], [B.cobble]: [160, 160, 160] };
+      for (let zz = 0; zz < h; zz++) for (let xx = 0; xx < w; xx++) {
+        const X = xx * s, Z = zz * s, gy = ground(X, Z), id = get(X, gy - 1, Z), wet = gy <= SEA + 1 && (id === B.water || gy <= SEA);
+        let col = wet ? [60, 130, 220] : COL[id] || [120, 160, 100]; const shade = wet ? 1 : 0.75 + Math.min(0.5, gy / 64);
+        const i = (zz * w + xx) * 4; img.data[i] = col[0] * shade; img.data[i + 1] = col[1] * shade; img.data[i + 2] = col[2] * shade; img.data[i + 3] = 255;
+      }
+      x.putImageData(img, 0, 0); this.mapImg = c;
+    }
+    return this.mapImg;
+  }
+}

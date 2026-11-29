@@ -4,21 +4,27 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art } from './data.js';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { World, zoneOf, centre } from './world.js?v=3';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText } from './data.js';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
+import { Field, TIER, tierAt } from './field.js?v=5';
+import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=3';
-import { Stage, Die, DECO } from './stage.js';
+import { Stage, Die } from './stage.js';
 import { fight, ARTS } from './battle.js';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
 const st = new Stage($('#view'));
-const world = new World(st, DECO, art); st.worldG = world.g; world.g.visible = false;
-st.onTick = (dt) => world.update(dt, meet, enterZone);
-st.R.domElement.addEventListener('pointerdown', (e) => { if (!busy && tab === 'world' && !world.paused) world.tap(e); });
+const world = new Field(st, art); st.worldG = world.g;
+// what the land tells the game: a new region underfoot, wild monsters met, a chest, a home stone, a legend
+const CB = {
+  region: (r) => enterRegion(r), meet: (w) => meet(w), luck: () => teamBonus('luck'), opened: (id) => !!(S.opened && S.opened[id]), beaten: (id) => !!(S.legends && S.legends[id]),
+  chest: (c) => openChest(c), home: (h) => touchHome(h), legend: (L) => meetLegend(L),
+};
+st.onTick = (dt) => { world.update(dt, CB); if (!world.paused && world.ready && (world.saveT = (world.saveT || 0) - dt) <= 0) { world.saveT = 5; S.pos = [world.P.x, world.P.y, world.P.z]; } };
+world.onToast = (k) => { if (k === 'lava') toast(L('好燙！回到安全的地方。', 'Hot! Back to safe ground.')); };
 hooks.saved = () => NET.touch(SAVE_KEY);
-window.__pd = { world, st, S };   // (for tests)
+window.__pd = { world, st, S, CB };   // (for tests)
 const h = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
 const fmt = (n) => n.toLocaleString(LANG === 'en' ? 'en-US' : 'zh-TW');
 const elTag = (el) => `<span title="${ELEMENTS[el].name}">${ELEMENTS[el].icon}</span>`;
@@ -42,35 +48,57 @@ function frame() {
 function toast(t) { const e = h('div', 'panel toast', t); ui.append(e); setTimeout(() => e.remove(), 1600); }
 function card(B, m, extra = '') {
   const c = h('div', 'card' + extra); c.style.setProperty('--rc', RARITY[B.ra].color);
-  c.innerHTML = `<span class="ra">${B.ra}</span><span class="el">${ELEMENTS[B.el].icon}</span><img src="${art(B.id)}" loading="lazy" alt=""><div class="nm">${B.name}</div>`
+  c.innerHTML = `<span class="ra">${B.ra}</span><span class="el">${ELEMENTS[B.el].icon}</span><img src="${art(B.id)}" loading="lazy" alt=""><div class="nm">${B.name}</div><div class="tr${TRAITS[B.trait].field ? ' f' : ''}">${traitText(B)}</div>`
     + (m ? `<div class="stars">${'★'.repeat(m.star || 0)}</div><div class="lv">Lv ${m.lv} · ${L('戰力', 'Pow')} ${fmt(power(m))}</div>` : `<div class="lv">No.${String(B.no).padStart(3, '0')}</div>`);
   return c;
 }
 function modal(inner) { const m = h('div', ''); m.id = 'modal'; const p = h('div', 'panel'); p.append(inner); m.append(p); m.onclick = (e) => { if (e.target === m) m.remove(); }; ui.append(m); return m; }
 
 // ---------------------------------------------------------------- the home scene behind the windows: the team on the current land
-// the open land with the team on it (the leader where the tamer left it)
-function home() {
+// the great land with the team on it (where the tamer left it)
+async function home() {
+  if (!world.ready) await buildWorld();
   const team = S.team.map(byUid).filter(Boolean);
-  st.clearMons(); st.orbit = false; st.camT = null;
-  if (S.pos) world.pos = new THREE.Vector3(S.pos[0], 0, S.pos[1]);
-  world.setTeam(team.map((m) => m.id)); st.worldZone = zoneOf(world.pos) || 'meadow'; st.show(true);
-  world.paused = tab !== 'world'; world.zone = null;
-  playMusic(ZONES[st.worldZone].music === 'field' ? 'village' : ZONES[st.worldZone].music);
+  st.clearMons(); st.orbit = false; st.camT = null; st.worldZone = 'meadow'; st.show(true); st.scene.background = new THREE.Color(0x9adcff);
+  if (S.pos && !world.placed) { world.place(new THREE.Vector3(S.pos[0], S.pos[1], S.pos[2])); world.placed = true; }
+  world.setTeam(team.map((m) => m.id)); world.paused = tab !== 'world'; world.reg = null;
 }
-// a new land underfoot: its name, how strong it is, a warning if far beyond the team
+// generating the land takes a few seconds the first time
+async function buildWorld() {
+  const o = h('div', 'panel', L('正在生成世界……', 'Building the world...')); o.style.cssText = 'position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);padding:16px 26px;font-size:20px;z-index:50'; document.body.append(o);
+  await new Promise((r) => setTimeout(r, 50)); await world.build(); o.remove();
+}
+// a new region underfoot: its name, a warning if it is far beyond the team; villages are safe
 const recPower = (z) => { const Z = ZONES[z], lv = (Z.lv[0] + Z.lv[1]) / 2, ra = ['N', 'N', 'R', 'R', 'SR', 'SR', 'SSR', 'SSR'][ZONE_IDS.indexOf(z)], pool = MONSTERS.filter((m) => m.ra === ra);
   return Math.round(pool.reduce((a, B) => a + power({ id: B.id, lv, star: 0 }), 0) / pool.length * 3 * 0.8); };
-function enterZone(z) {
-  S.visited = S.visited || {}; const first = !S.visited[z]; S.visited[z] = 1; st.worldZone = z; st.show(true); save();
-  playMusic(ZONES[z].music === 'field' ? 'village' : ZONES[z].music);
-  const rp = recPower(z), tp = teamPower();
-  toast(`${first ? L('發現新土地：', 'New land: ') : ''}${ZONES[z].name}` + (tp < rp * 0.7 ? `<br><span style="color:var(--bad)">${L(`⚠ 這裡的怪物很強（建議戰力 ${fmt(rp)}）`, `⚠ Strong monsters here (suggested power ${fmt(rp)})`)}</span>` : ''));
+function regionName(r) { const R0 = REGIONS[r]; return R0 ? R0.name[LANG === 'en' ? 1 : 0] : ''; }
+function enterRegion(r) {
+  const tier = TIER[r]; S.visited = S.visited || {}; const first = !S.visited[r]; S.visited[r] = 1; save();
+  playMusic(tier ? (ZONES[tier].music === 'field' ? 'field' : ZONES[tier].music) : 'village');
+  const rp = tier ? recPower(tier) : 0, tp = teamPower();
+  toast(`${first ? L('發現：', 'Found: ') : ''}${regionName(r)}${tier ? '' : L('（村莊，很安全）', ' (a village: safe)')}` + (tier && tp < rp * 0.7 ? `<br><span style="color:var(--bad)">${L(`⚠ 這裡的怪物很強（建議戰力 ${fmt(rp)}）`, `⚠ Strong monsters here (suggested power ${fmt(rp)})`)}</span>` : ''));
   if (tab === 'world') render();
 }
+// a chest: coins (more with treasure and luck), sometimes a free die, sometimes a monster
+function openChest(c) {
+  S.opened = S.opened || {}; if (S.opened[c.id]) return; S.opened[c.id] = 1;
+  const tier = tierAt(c.pos.x, c.pos.z) || 'meadow', Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), k = Math.random(); sfx('chest');
+  if (k < 0.18) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.3 + teamBonus('luck') ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)], r = gain(B.id, Math.max(1, Z.lv[0]));
+    toast(L(`寶箱裡有一隻 ${B.name}（${ra}）！`, `A ${B.name} (${ra}) was in the chest!`) + (r.kind === 'star' ? L(' 升星！', ' Star up!') : '')); jingle('crystal'); }
+  else if (k < 0.33) { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.25 ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; toast(L(`寶箱裡有一顆${DICE[d].name}！（到骰子店免費擲）`, `A ${DICE[d].name} was in the chest! (roll it free in the dice shop)`)); }
+  else { const n = Math.round(Z.pay * (4 + Math.random() * 5) * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; toast(L(`寶箱：🪙 ${fmt(n)}`, `Chest: 🪙 ${fmt(n)}`)); }
+  save(); render();
+}
+// a home stone: touched once, it can be travelled to from the map
+function touchHome(hm) { S.homes = S.homes || {}; S.lastHome = hm.id; if (S.homes[hm.id]) return; S.homes[hm.id] = 1; save(); sfx('warp'); toast(L(`觸碰了歸家石（${hm.name[0]}）——之後可以從地圖傳送回來`, `Home stone touched (${hm.name[1]}): travel back to it from the map`)); }
+// a legend on its high place: a hard fight; beaten, it joins
+function meetLegend(Lg) { if (busy) return; const Z = ZONES[Lg.tier], top = Math.max(Z.lv[1] + 8, 40), att = MONSTERS.filter((m) => m.ra === 'SSR' && m.el === MON[Lg.id].el).slice(0, 2);
+  const lineup = [{ uid: -1, id: att[0] ? att[0].id : Lg.id, lv: top - 4, star: 0 }, { uid: -2, id: Lg.id, lv: top, star: 2, boss: true }, { uid: -3, id: att[1] ? att[1].id : Lg.id, lv: top - 4, star: 0 }];
+  world.paused = true; toast(L(`傳說之獸 ${MON[Lg.id].name} 出現了！`, `The legendary ${MON[Lg.id].name} appears!`)); setTimeout(() => go(Lg.tier, STAGES, { lineup, legend: Lg.id }), 900); }
 // meeting wild monsters (or a guardian) on the land: a fight
-function meet(w) { if (busy) return; S.pos = [world.pos.x, world.pos.z]; world.paused = true; go(w.zone, w.guardian ? STAGES : w.stage, w); }
+function meet(w) { if (busy) return; world.paused = true; go(w.tier, w.rare ? STAGES : w.stage || 5, w); }
 function render() {
+  document.body.classList.toggle('exploring', tab === 'world' && !busy);
   if (busy) return;
   const w = frame();
   ({ world: worldTab, dice: diceTab, shop: shopTab, team: teamTab, book: bookTab, online: onlineTab })[tab](w);
@@ -78,32 +106,33 @@ function render() {
 
 // ---------------------------------------------------------------- exploring: the land shows through; a small card says where you are
 function worldTab(w) {
-  w.className = 'panel clear'; const z = st.worldZone || 'meadow', Z = ZONES[z], best = S.best[z] || 0;
-  const hud = h('div', 'panel', `<div style="font-size:18px;color:var(--gold)">${Z.name}</div><div class="small">Lv ${Z.lv[0]}–${Z.lv[1]} · 🪙 ${fmt(Z.pay)}+ · ${Z.els.map(elTag).join('')}${best >= STAGES ? ' · 👑' : ''}</div><div class="small">${L('點地面移動，碰到怪物就開戰；中央石台是守護獸。', 'Tap the ground to walk; touch monsters to fight. The guardian waits on the shrine.')}</div>`);
-  hud.style.cssText = 'display:inline-block;padding:8px 12px;max-width:min(420px,90vw)';
-  const mapB = h('button', 'btn alt', L('🗺️ 地圖・傳送', '🗺️ Map & travel')); mapB.style.marginLeft = '8px'; mapB.onclick = travel;
-  const autoB = h('button', 'btn alt', L('連戰', 'Auto') + (auto ? ' ✓' : '')); autoB.style.marginLeft = '6px'; autoB.onclick = () => { auto = !auto; render(); if (auto) seek(); };
-  const row = h('div', 'row'); row.style.alignItems = 'flex-start'; row.append(hud, mapB, autoB); w.append(row);
+  w.className = 'panel clear'; const r = world.reg, tier = r ? TIER[r] : null, Z = tier ? ZONES[tier] : null;
+  const hud = h('div', 'panel', `<div style="font-size:18px;color:var(--gold)">${regionName(r) || ''}</div>` + (Z ? `<div class="small">Lv ${Z.lv[0]}–${Z.lv[1]} · 🪙 ${fmt(Z.pay)}+ · ${Z.els.map(elTag).join('')}</div>` : `<div class="small">${L('村莊：沒有怪物', 'A village: no monsters')}</div>`)
+    + `<div class="small">${L('搖桿／WASD 移動、⤒／空白鍵跳、拖曳轉視角。山上、海島、遺跡藏著寶箱與 ✨稀有怪物，八個險要之地有傳說之獸。', 'Stick / WASD to move, ⤒ / Space to jump, drag to look. Chests and ✨ rare monsters hide on peaks, isles and ruins; legendary beasts wait in eight hard places.')}</div>`);
+  hud.style.cssText = 'display:inline-block;padding:8px 12px;max-width:min(440px,92vw)';
+  const mapB = h('button', 'btn alt', L('🗺️ 地圖', '🗺️ Map')); mapB.style.marginLeft = '8px'; mapB.onclick = mapModal;
+  const row = h('div', 'row'); row.style.alignItems = 'flex-start'; row.append(hud, mapB); w.append(row);
 }
-// the map of all eight lands: travel to any you have set foot in
-function travel() {
-  const box = h('div', ''); box.append(h('h2', '', L('世界地圖', 'World map')), h('div', 'small', L('可以走到任何地方；去過的土地可以直接傳送。守護獸被打倒會顯示 👑。', 'Walk anywhere; lands you have visited can be travelled to at once. 👑 marks a beaten guardian.')), h('div', '', '<br>'));
-  for (const z of ZONE_IDS) {
-    const Z = ZONES[z], seen = S.visited && S.visited[z], row = h('div', 'zone' + (seen ? '' : ' locked'));
-    row.append(h('div', '', `<div class="zn">${Z.name} ${(S.best[z] || 0) >= STAGES ? '👑' : ''}</div><div class="small">${Z.desc}</div><div class="pay">🪙 ${fmt(Z.pay)}+ · Lv ${Z.lv[0]}–${Z.lv[1]} · ${L('建議戰力', 'Suggested')} ${fmt(recPower(z))} · ${Z.els.map(elTag).join('')}</div>`), h('div', 'sp'));
-    if (seen) { const b = h('button', 'btn', L('傳送', 'Go')); b.onclick = () => { world.warp(z); m.remove(); sfx('warp'); }; row.append(b); } else row.append(h('div', 'small', L('還沒去過', 'Not visited')));
-    box.append(row);
-  }
+// the whole land: you, the home stones (touched ones can be travelled to), the legends, chests near by for a treasure nose
+function mapModal() {
+  const box = h('div', ''), img = world.mapCanvas(), S4 = 4, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; cv.style.cssText = 'width:100%;max-width:640px;image-rendering:pixelated;border-radius:10px;touch-action:none';
+  const x = cv.getContext('2d'); x.drawImage(img, 0, 0);
+  const dot = (p, col, r) => { x.beginPath(); x.arc(p.x / S4, p.z / S4, r, 0, 7); x.fillStyle = col; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#000'; x.stroke(); };
+  if (teamBonus('treasure') > 0) for (const c of world.chests) if (!S.opened || !S.opened[c.id]) if (Math.hypot(c.pos.x - world.P.x, c.pos.z - world.P.z) < 160) dot(c.pos, '#ffcc40', 2.5);
+  for (const hm of world.homes) dot(hm.pos, S.homes && S.homes[hm.id] ? '#6fd8ff' : '#556070', 3.5);
+  for (const Lg of world.legends) if (!S.legends || !S.legends[Lg.id]) { x.font = '14px sans-serif'; x.fillStyle = '#ff7ac8'; x.fillText('★', Lg.pos.x / S4 - 6, Lg.pos.z / S4 + 5); }
+  dot(world.pos, '#ff4060', 5);
+  box.append(h('h2', '', L('世界地圖', 'World map')), cv, h('div', 'small', L('紅點是你；藍點是觸碰過的歸家石（點它傳送）；灰點是還沒去過的；粉紅★是傳說之獸；有「尋寶」特性時會標出附近的寶箱。', 'Red: you. Blue: home stones you have touched (tap one to travel). Grey: not yet. Pink ★: a legendary beast. With a Treasure Nose, nearby chests show.')));
+  cv.onclick = (e) => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * cv.width * S4, mz = (e.clientY - r.top) / r.height * cv.height * S4;
+    const hm = world.homes.filter((q) => S.homes && S.homes[q.id]).sort((a, b) => Math.hypot(a.pos.x - mx, a.pos.z - mz) - Math.hypot(b.pos.x - mx, b.pos.z - mz))[0];
+    if (hm && Math.hypot(hm.pos.x - mx, hm.pos.z - mz) < 40) { world.warpHome(hm.id); sfx('warp'); m.remove(); toast(L(`傳送到 ${hm.name[0]}`, `Travelled to ${hm.name[1]}`)); } };
   const m = modal(box);
 }
-// auto: walk to the nearest wild group in this land
-function seek() { if (!auto || busy || tab !== 'world') return; const z = zoneOf(world.pos); const ws = world.wild.filter((x) => !x.guardian && x.zone === z).sort((a, b) => a.pos.distanceTo(world.pos) - b.pos.distanceTo(world.pos)); if (ws[0]) world.target = ws[0].pos.clone(); }
-setInterval(() => { if (auto && !busy && tab === 'world' && !world.target) seek(); }, 1500);
 let auto = false, spd = 1;
 async function go(z, stage, wild) {
   const team = S.team.map(byUid).filter(Boolean); if (!team.length) { toast(L('先到商店買隻怪物吧！', 'Buy a monster in the shop first!')); return; }
-  busy = true; S.zone = z; initAudio(); sfx('encounter'); ui.innerHTML = '';
-  world.paused = true; st.setLand(z); playMusic(stage === STAGES ? 'boss' : 'battle');
+  busy = true; S.zone = z; initAudio(); sfx('encounter'); ui.innerHTML = ''; document.body.classList.remove('exploring');
+  world.paused = true; st.setLand(z); st.scene.fog = new THREE.Fog(ZONES[z].sky, 18, 46); playMusic(stage === STAGES ? 'boss' : 'battle');
   const hud = h('div', ''); hud.id = 'bhud'; ui.append(hud);
   const top = h('div', 'panel', `${ZONES[z].name} · ${stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`); Object.assign(top.style, { position: 'absolute', left: '50%', top: 'max(12px, env(safe-area-inset-top))', transform: 'translateX(-50%)', padding: '6px 16px', fontSize: '17px' }); ui.append(top);
   const ctl = h('div', ''); ctl.id = 'bctl';
@@ -121,17 +150,23 @@ async function go(z, stage, wild) {
     tag(u, t) { this.art(u, t); },
   };
   const won = await fight(st, team, fs, view);
-  const r = reward(z, stage, won, {}); if (won && wild) world.defeat(wild); pushScore();
+  const r = reward(z, stage, won, {}); pushScore();
+  // a rare one beaten joins the team's box; a legend too (once)
+  let joined = null;
+  if (won && wild && wild.rare) { joined = gainExact({ id: wild.id, lv: wild.lineup[0].lv, star: 0 }); }
+  if (won && wild && wild.legend) { S.legends = S.legends || {}; S.legends[wild.legend] = 1; joined = gainExact({ id: wild.legend, lv: wild.lineup[1].lv, star: 0 }); save(); }
+  if (won && wild && wild.o) world.defeat(wild);
   if (won) jingle('victory'); else jingle('gameover');
   const res = h('div', 'panel', `<div class="t">${won ? L('勝利！', 'Victory!') : L('落敗…', 'Defeated…')}</div>`
     + (won ? `<div class="c">🪙 +${fmt(r.coins)}</div>` + r.ups.map(([m, n]) => `<div>${MON[m.id].name} Lv ${m.lv} <span style="color:var(--good)">▲${n}</span></div>`).join('') : `<div class="small">${L('試試別的屬性，或花金幣訓練、擲骰子找更強的夥伴。', 'Try other elements, train with coins, or roll dice for stronger friends.')}</div>`)
-    + (r.opened ? `<div style="color:var(--edge);margin-top:6px">${L('新土地開放：', 'New land: ')}${ZONES[r.opened].name}</div>` : ''));
+    + (joined ? `<div style="color:var(--gold);margin-top:6px">✨ ${MON[joined.mon.id].name} ${joined.kind === 'new' ? L('加入了你的隊伍！', 'joins you!') : L('升星！', 'star up!')}</div>` : ''));
   res.id = 'result'; ui.append(res);
   const row = h('div', 'row'); row.style.justifyContent = 'center'; row.style.marginTop = '12px';
   const back = h('button', 'btn', L('繼續探索', 'Explore on'));
   row.append(back); res.append(row);
   // back on the land: beaten, a few steps back from where it met them
-  const leave = () => { busy = false; fly.innerHTML = ''; if (!won) { world.pos.add(new THREE.Vector3(0, 0, 3)); if (!world.free(world.pos.x, world.pos.z)) world.warp(zoneOf(world.pos) || 'meadow'); } S.pos = [world.pos.x, world.pos.z]; save(); home(); render(); if (!won) auto = false; else setTimeout(seek, 600); };
+  // back on the land; beaten, at the last home stone touched (or the village where it all began)
+  const leave = () => { busy = false; fly.innerHTML = ''; if (!won) { if (S.lastHome) world.warpHome(S.lastHome); else world.place(world.start); toast(L('被打倒了……在歸家石旁醒來。', 'Beaten... you wake by a home stone.')); } S.pos = [world.P.x, world.P.y, world.P.z]; save(); home(); render(); };
   back.onclick = leave;
   if (auto) setTimeout(() => { if (document.body.contains(res)) leave(); }, 1400 / spd + 400);
 }
@@ -147,15 +182,15 @@ function diceTab(w) {
       + `<div class="odds">${D.odds.map((o, i) => (o ? `<span style="color:${RARITY[RARITIES[i]].color}">${RARITIES[i]} ${o}%</span>` : '')).join('')}</div>`;
     const b = h('button', 'btn gold', `🪙 ${fmt(D.price)}`); b.disabled = S.coins < D.price; b.onclick = () => rollDie(d);
     const b10 = h('button', 'btn gold', `×10`); b10.disabled = S.coins < D.price * 10; b10.onclick = () => rollDie(d, 10); b10.style.marginLeft = '6px';
-    c.append(b, b10); g.append(c);
+    c.append(b, b10); const fr = (S.free && S.free[d]) || 0; if (fr) { const bf = h('button', 'btn', `${L('免費', 'Free')} ×${fr}`); bf.style.cssText = 'display:block;margin:8px auto 0'; bf.onclick = () => rollDie(d, 1, true); c.append(bf); } g.append(c);
   }
   w.append(g, h('div', 'small', `<br>${L('已擲骰', 'Rolled')} ${S.rolls} · ${L('圖鑑', 'Book')} ${Object.keys(S.owned).length}/200`));
 }
-async function rollDie(d, times = 1) {
+async function rollDie(d, times = 1, free = false) {
   if (busy) return; initAudio(); busy = true; const D = DICE[d], got = [];
   ui.innerHTML = ''; st.clearMons(); st.orbit = false; st.look(new THREE.Vector3(0, 6.5, 8), new THREE.Vector3(0, 0.6, 0), 0.6);
   for (let i = 0; i < times; i++) {
-    const r = roll(d); if (!r) break; got.push(r);
+    const r = roll(d, free); if (!r) break; got.push(r);
     const die = new Die(st, D); sfx('jump'); await die.throw(Math.min(6, r.face)); sfx('land');
     const best = RARITIES.indexOf(r.ra); st.burst(new THREE.Vector3(0, 0, 0), ['light', 'water', 'dark', 'fire', 'light'][best], { big: best >= 2 });
     if (times === 1 || best >= 3) await reveal(r, times > 1);
@@ -169,7 +204,7 @@ function reveal(r, quick) {
     const B = MON[r.id], col = RARITY[r.ra].color; if (RARITIES.indexOf(r.ra) >= 3) jingle('crystal'); else sfx('chest');
     const o = h('div', ''); o.id = 'reveal'; o.style.setProperty('--rc', col); o.style.setProperty('--rg', col + '88');
     const note = r.kind === 'new' ? L('新夥伴！', 'New friend!') : r.kind === 'star' ? L(`升星！ ${'★'.repeat(r.mon.star)}`, `Star up! ${'★'.repeat(r.mon.star)}`) : L(`已滿星，換成 🪙${fmt(r.coins)}`, `Max stars: 🪙${fmt(r.coins)}`);
-    const c = h('div', 'panel rc', `<div class="rr">${r.ra}</div><img src="${art(r.id)}" alt=""><div class="big">${B.name}</div><div class="small">${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name} · No.${String(B.no).padStart(3, '0')}</div><div style="margin-top:8px;color:var(--gold)">${note}</div><div class="small" style="margin-top:10px">${L('點一下繼續', 'Tap to continue')}</div>`);
+    const c = h('div', 'panel rc', `<div class="rr">${r.ra}</div><img src="${art(r.id)}" alt=""><div class="big">${B.name}</div><div class="small">${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name} · No.${String(B.no).padStart(3, '0')} · ${traitText(B)}</div>${r.lucky ? `<div style="color:#7cf29a">${L('🍀 幸運！稀有度提升', '🍀 Lucky! One rarity higher')}</div>` : ''}<div style="margin-top:8px;color:var(--gold)">${note}</div><div class="small" style="margin-top:10px">${L('點一下繼續', 'Tap to continue')}</div>`);
     o.append(c); ui.append(o); const done = () => { o.remove(); res(); }; o.onclick = done; if (quick) setTimeout(done, 1600);
   });
 }
@@ -197,7 +232,9 @@ function shopTab(w) {
 
 // ---------------------------------------------------------------- the tamer's monsters
 function teamTab(w) {
-  w.append(h('h2', '', L('我的怪物', 'My Monsters')), h('div', 'small', L('點怪物看詳情；可設為出戰（最多三隻）、花金幣訓練升級，或賣掉。', 'Tap one for details: put it in the team (up to three), train it with coins, or sell it.')));
+  w.append(h('h2', '', L('我的怪物', 'My Monsters')), h('div', 'small', L('點怪物看詳情；可設為出戰（最多三隻）、花金幣訓練升級，或賣掉。金色特性放在隊伍裡就有效。', 'Tap one for details: put it in the team (up to three), train it with coins, or sell it. Gold traits work while in the team.')));
+  const tb = ['luck', 'money', 'study', 'treasure'].map((k) => [k, Math.round(teamBonus(k) * 100)]).filter(([, v]) => v);
+  w.append(h('div', '', `<span style="color:var(--gold)">${L('隊伍加成', 'Team bonus')}：</span>${tb.length ? tb.map(([k, v]) => `${TRAITS[k].name} +${v}%`).join('　') : L('（無，帶幸運、招財、勤學、尋寶特性的怪物出戰就有）', '(none: bring monsters with Lucky, Wealth, Studious or Treasure Nose)')}`));
   w.append(h('div', '', '<br>'));
   const g = h('div', 'grid'), list = [...S.mons].sort((a, b) => (S.team.includes(b.uid) - S.team.includes(a.uid)) || power(b) - power(a));
   for (const m of list) { const B = MON[m.id], inT = S.team.indexOf(m.uid), c = card(B, m, inT >= 0 ? ' team' : ''); if (inT >= 0) c.dataset.t = L('出戰', 'Team') + (inT + 1); c.onclick = () => showMon(B, m); g.append(c); }
@@ -209,7 +246,7 @@ function showMon(B, m) {
   const d = h('div', 'detail', `<img src="${art(B.id)}" alt=""><div><div style="font-size:24px">${B.name}</div><div class="small">${LANG === 'en' ? '' : ''}No.${String(B.no).padStart(3, '0')} · <span style="color:${RARITY[B.ra].color}">${B.ra}</span> · ${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name}</div>`
     + (m ? `<div class="stars">${'★'.repeat(m.star || 0)}${'☆'.repeat(RARITY[B.ra].stars - (m.star || 0))}</div><div>Lv ${m.lv} / ${RARITY[B.ra].cap}${m.lv < RARITY[B.ra].cap ? ` <span class="small">EXP ${m.xp}/${xpNeed(m.lv)}</span>` : ''}</div>` : '')
     + `<table><tr><td>HP</td><td>${fmt(s.hp)}</td><td>${L('攻擊', 'ATK')}</td><td>${s.atk}</td></tr><tr><td>${L('防禦', 'DEF')}</td><td>${s.def}</td><td>${L('速度', 'SPD')}</td><td>${s.spd}</td></tr></table>`
-    + `<div class="small" style="margin-top:6px">${L('招式', 'Art')}：${L(an[0], an[1])}${B.ra === 'SSR' || B.ra === 'UR' ? L('（全體）', ' (all foes)') : ''}<br>${L('剋', 'Strong vs')} ${ELEMENTS[B.el].strong.map(elTag).join('') || '—'} · ${L('怕', 'Weak to')} ${Object.keys(ELEMENTS).filter((e) => ELEMENTS[e].strong.includes(B.el)).map(elTag).join('') || '—'}</div></div>`);
+    + `<div style="margin-top:6px;color:${TRAITS[B.trait].field ? 'var(--gold)' : '#9ad8ff'}">${L('特性', 'Trait')}：${traitText(B)}<div class="small">${TRAITS[B.trait].desc}${TRAITS[B.trait].field ? L('（放在隊伍裡就有效）', ' (works while in the team)') : ''}</div></div><div class="small" style="margin-top:6px">${L('招式', 'Art')}：${L(an[0], an[1])}${B.ra === 'SSR' || B.ra === 'UR' ? L('（全體）', ' (all foes)') : ''}<br>${L('剋', 'Strong vs')} ${ELEMENTS[B.el].strong.map(elTag).join('') || '—'} · ${L('怕', 'Weak to')} ${Object.keys(ELEMENTS).filter((e) => ELEMENTS[e].strong.includes(B.el)).map(elTag).join('') || '—'}</div></div>`);
   box.append(d);
   if (m) {
     const row = h('div', 'row'); row.style.marginTop = '12px';

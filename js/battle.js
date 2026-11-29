@@ -15,8 +15,13 @@ export const ARTS = {
 const SFX = { fire: 'fire', water: 'magic', grass: 'heal', bolt: 'bolt', ice: 'ice', earth: 'hit', light: 'heal', dark: 'magic' };
 
 export async function fight(st, team, foes, ui) {
-  const mk = (m, side, i) => { const s = stats(m), B = MON[m.id]; return { m, B, side, s: { ...s }, hp: s.hp, max: s.hp, el: B.el, gauge: Math.floor(Math.random() * 2), shield: 0, burn: 0, slow: 0, o: null, i }; };
+  const mk = (m, side, i) => { const s = stats(m), B = MON[m.id]; return { m, B, side, s: { ...s }, hp: s.hp, max: s.hp, el: B.el, gauge: Math.floor(Math.random() * 2), shield: 0, burn: 0, slow: 0, o: null, i, tr: B.trait, tv: B.tv / 100, revived: false }; };
   const A = team.map((m, i) => mk(m, 0, i)), F = foes.map((m, i) => mk(m, 1, i)), all = [...A, ...F];
+  // traits that set a fight up: a side's rally, protector and tailwind lift all of it; quick start, a shield to begin with
+  for (const side of [A, F]) for (const u of side) {
+    for (const [k, st] of [['rally', 'atk'], ['bulwark', 'def'], ['haste', 'spd']]) { const t = side.filter((x) => x.tr === k).reduce((a, x) => a + x.tv, 0); u.s[st] = Math.round(u.s[st] * (1 + t)); }
+    if (u.tr === 'first') u.s.spd = Math.round(u.s.spd * (1 + u.tv)); if (u.tr === 'guard') u.shield = Math.round(u.max * u.tv);
+  }
   st.clearMons();
   const zs = [-1.6, 0, 1.6];
   A.forEach((u) => (u.o = st.addMon(u.m.id, -3.4 - (u.i === 1 ? 0.6 : 0), zs[u.i], { side: 0 })));
@@ -34,11 +39,12 @@ export async function fight(st, team, foes, ui) {
       if (!foesOf(u).length) break;
       if (u.burn) { u.burn--; const d = Math.max(1, Math.round(u.max * 0.06)); u.hp -= d; ui.num(u, d, '#ff9a5a'); st.hurt(u.o, 0xff8a40); if (u.hp <= 0) { await st.faint(u.o); ui.bars(all); continue; } }
       if (u.slow) u.slow--;
+      if (u.tr === 'regen' && u.hp < u.max) { const n = Math.round(u.max * u.tv); u.hp = Math.min(u.max, u.hp + n); ui.num(u, '+' + n, '#7cf29a'); }
       u.gauge++; const art = u.gauge >= every(u); if (art) u.gauge = 0;
       // the foe it does best against, the weakest of those
       const ts = foesOf(u).sort((a, b) => vsElem(u.el, b.el) - vsElem(u.el, a.el) || a.hp / a.max - b.hp / b.max);
       const tgt = ts[0];
-      if (!art) { await strike(st, u, [tgt], 1, ui, false); }
+      if (!art) { await strike(st, u, [tgt], 1, ui, false); if (u.tr === 'double' && u.hp > 0 && tgt.hp > 0 && Math.random() < u.tv) { ui.art(u, L('連擊！', 'Again!')); await strike(st, u, [tgt], 0.8, ui, false); } }
       else {
         const [nm, mul] = ARTS[u.el], grand = u.B.ra === 'SSR' || u.B.ra === 'UR';
         ui.art(u, (grand ? '★ ' : '') + L(nm[0], nm[1]));
@@ -73,16 +79,21 @@ async function strike(st, u, targets, mul, ui, art) {
   sfx(art ? SFX[u.el] : 'hit');
   for (const t of targets) {
     if (t.hp <= 0) continue;
-    const em = vsElem(u.el, t.el), crit = Math.random() < 0.08, miss = !art && Math.random() < 0.04;
+    const em = vsElem(u.el, t.el), crit = Math.random() < 0.08 + (u.tr === 'crit' ? u.tv : 0), miss = !art && Math.random() < 0.04 + (t.tr === 'dodge' ? t.tv : 0);
     if (miss) { ui.num(t, L('閃避', 'Miss'), '#c8d8ff'); continue; }
-    let d = Math.max(1, Math.round(u.s.atk * mul * em * (crit ? 1.5 : 1) * (60 / (60 + t.s.def)) * (0.9 + Math.random() * 0.2)));
+    let d = Math.max(1, Math.round(u.s.atk * mul * em * (crit ? 1.5 : 1) * (60 / (60 + t.s.def * (u.tr === 'pierce' ? 1 - u.tv : 1))) * (0.9 + Math.random() * 0.2)));
     if (t.shield) { const a = Math.min(t.shield, d); t.shield -= a; d -= a; }
     t.hp = Math.max(0, t.hp - d); dealt += d;
+    if (t.hp <= 0 && t.tr === 'revive' && !t.revived && Math.random() < t.tv) { t.hp = 1; t.revived = true; ui.art(t, L('不屈！', 'Hold on!')); }
+    if (t.tr === 'thorns' && u.hp > 0) { const r = Math.max(1, Math.round(d * t.tv)); u.hp = Math.max(1, u.hp - r); ui.num(u, r, '#c8ff9a'); }
+    if (u.tr === 'drain' && u.hp > 0) { const n = Math.round(d * u.tv); if (n) { u.hp = Math.min(u.max, u.hp + n); ui.num(u, '+' + n, '#7cf29a'); } }
+    if (!art && t.hp > 0 && t.tr === 'counter' && Math.random() < t.tv) { const c = Math.max(1, Math.round(t.s.atk * 0.6 * (60 / (60 + u.s.def)))); u.hp = Math.max(0, u.hp - c); ui.art(t, L('反擊！', 'Counter!')); ui.num(u, c, '#ffffff'); st.hurt(u.o); }
     st.hurt(t.o, ELEMENTS[u.el].color.replace('#', '0x') | 0); st.burst(t.o.home, u.el, { big: art });
     ui.num(t, d + (crit ? '!' : ''), em > 1 ? '#ffe27a' : em < 1 ? '#9fb4d8' : '#ffffff', em > 1 ? L('效果絕佳', 'Super effective') : em < 1 ? L('效果不佳', 'Not very effective') : '');
     if (crit) sfx('crit');
   }
   if (back) await back();
   for (const t of targets) if (t.hp <= 0 && t.o.alive) { sfx('die'); await st.faint(t.o); }
+  if (u.hp <= 0 && u.o.alive) { sfx('die'); await st.faint(u.o); }   // (felled by a counter or thorns)
   return dealt;
 }

@@ -89,3 +89,13 @@ button { font-family: inherit; color: inherit; cursor: pointer; }
 #modal .panel { padding: 16px 18px; max-width: min(640px, 94vw); max-height: 86vh; overflow: auto; }
 .toast { position: absolute; left: 50%; top: 80px; transform: translateX(-50%); padding: 8px 18px; font-size: 16px; color: var(--gold); animation: fadein 0.2s; }
 @media (max-width: 560px) { #nav button { min-width: 52px; padding: 5px 6px; font-size: 13px; } .grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); } #win { top: 58px; bottom: 84px; } }
+.card .tr { font-size: 11px; color: #9ad8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .card .tr.f { color: var(--gold); }
+/* touch: a stick to walk, a button to jump, one to run (shown once the screen is touched, only while exploring) */
+#touch { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 5; }
+body.touching.exploring #touch { display: block; }
+#stick { position: absolute; left: calc(22px + env(safe-area-inset-left)); bottom: calc(100px + env(safe-area-inset-bottom)); width: 130px; height: 130px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.3); pointer-events: auto; touch-action: none; }
+#knob { position: absolute; left: 40px; top: 40px; width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 154, 208, 0.6); }
+.tbtn { position: absolute; width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; color: #fff; background: rgba(40, 28, 74, 0.55); border: 2px solid rgba(255, 184, 224, 0.6); pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.tbtn.small { width: 58px; height: 58px; font-size: 26px; }
+#tJump { right: calc(24px + env(safe-area-inset-right)); bottom: calc(108px + env(safe-area-inset-bottom)); }
+#tRunB { right: calc(118px + env(safe-area-inset-right)); bottom: calc(120px + env(safe-area-inset-bottom)); }

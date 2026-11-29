@@ -21,6 +21,8 @@ export function stats(m) {
 export const power = (m) => { const s = stats(m); return Math.round(s.hp / 10 + s.atk * 1.4 + s.def + s.spd * 0.8); };
 export const teamPower = () => S.team.map(byUid).filter(Boolean).reduce((a, m) => a + power(m), 0);
 export const byUid = (u) => S.mons.find((m) => m.uid === u);
+// a field trait's total over the team, as a fraction (luck, money, study, treasure)
+export const teamBonus = (k) => S.team.map(byUid).filter(Boolean).reduce((a, m) => a + (MON[m.id].trait === k ? MON[m.id].tv : 0), 0) / 100;
 export const trainCost = (m) => Math.round(8 * m.lv * m.lv * ({ N: 1, R: 1.4, SR: 2, SSR: 3, UR: 4.5 })[MON[m.id].ra]);
 export const sellPrice = (m) => Math.round(RARITY[MON[m.id].ra].sell * (1 + m.lv * 0.06) * (1 + (m.star || 0) * 0.5));
 
@@ -50,11 +52,15 @@ export function remove(m) { S.mons = S.mons.filter((x) => x !== m); S.team = S.t
 // ---------------------------------------------------------------- dice
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export function rollRarity(odds) { let r = Math.random() * 100; for (let i = 0; i < 5; i++) { r -= odds[i]; if (r < 0) return RARITIES[i]; } return RARITIES[odds.findLastIndex((x) => x > 0)]; }
-export function roll(die) {
-  const D = DICE[die]; if (S.coins < D.price) return null;
-  S.coins -= D.price; S.rolls++;
-  const ra = rollRarity(D.odds), mon = pick(byRarity(ra)), res = gain(mon.id);
-  save(); return { ra, id: mon.id, face: 1 + RARITIES.indexOf(ra) + (ra === 'UR' ? 1 : 0), ...res };
+export function roll(die, free = false) {
+  const D = DICE[die]; S.free = S.free || {};
+  if (free) { if (!S.free[die]) return null; S.free[die]--; } else { if (S.coins < D.price) return null; S.coins -= D.price; }
+  S.rolls++;
+  let ra = rollRarity(D.odds), lucky = false;
+  // luck: now and then a roll comes up one rarity higher
+  if (ra !== 'UR' && Math.random() < teamBonus('luck') * 0.15) { ra = RARITIES[RARITIES.indexOf(ra) + 1]; lucky = true; }
+  const mon = pick(byRarity(ra)), res = gain(mon.id);
+  save(); return { ra, id: mon.id, lucky, face: 1 + RARITIES.indexOf(ra) + (ra === 'UR' ? 1 : 0), ...res };
 }
 
 // ---------------------------------------------------------------- the shop: a few plain monsters for sale, restocked
@@ -98,9 +104,9 @@ export function reward(zone, stage, won, team) {
   const Z = ZONES[zone], out = { coins: 0, ups: [], opened: null };
   for (const f of team.foesSeen || []) S.seen[f] = 1;
   if (!won) { save(); return out; }
-  out.coins = Math.round(Z.pay * (1 + (stage - 1) * 0.12) * (stage === STAGES ? 3 : 1) * (0.9 + Math.random() * 0.2));
+  out.coins = Math.round(Z.pay * (1 + (stage - 1) * 0.12) * (stage === STAGES ? 3 : 1) * (0.9 + Math.random() * 0.2) * (1 + teamBonus('money'))); out.money = teamBonus('money');
   S.coins += out.coins; S.wins++; S.earned = (S.earned || 0) + out.coins;
-  const xp = Math.round(12 * Math.pow(Z.lv[1], 1.25) * (stage === STAGES ? 2 : 1));
+  const xp = Math.round(12 * Math.pow(Z.lv[1], 1.25) * (stage === STAGES ? 2 : 1) * (1 + teamBonus('study')));
   for (const u of S.team) { const m = byUid(u); if (!m) continue; const cap = RARITY[MON[m.id].ra].cap; m.xp += xp; let up = 0; while (m.lv < cap && m.xp >= xpNeed(m.lv)) { m.xp -= xpNeed(m.lv); m.lv++; up++; } if (m.lv >= cap) m.xp = 0; if (up) out.ups.push([m, up]); }
   const cur = S.stage[zone] || 1;
   if (stage >= cur) { S.stage[zone] = Math.min(STAGES, stage + 1); S.best[zone] = Math.max(S.best[zone] || 0, stage); }

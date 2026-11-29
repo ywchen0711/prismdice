@@ -16,9 +16,21 @@ A cute monster-collecting game in Traditional Chinese and English, built on the 
 
 Tap to play; the layout works upright and sideways. Add it to the home screen for a full-screen app.
 
-## The open land, the leaderboard and the market
+## The great land
 
-- **Explore.** All eight lands are one island of blocks. Tap the ground (or use WASD / arrows) to walk; wild monsters wander each land and a fight starts when you meet them; each land's guardian waits on its shrine. Nothing is locked, but a land far beyond your team warns you. Lands you have visited can be travelled to from the map. Auto walks you to the next wild group after each win.
+- **The whole of 晶境漫遊's world** (1290 by 966 blocks, 64 high), generated the same for everyone and built in chunks around the team: meadows, forests, a marsh, a mushroom grove, a lake, the coast, a red mesa, a volcano, an old capital's ruins, grey mountains, a frozen plain, the Prism Spire and the isles of the Eastern Sea. Six villages, where no monsters come.
+- **Go anywhere.** Walk up one-block steps, jump, swim the lakes and the sea. A stick and jump button on touch screens; WASD, Space and the mouse on a computer; drag to look, pinch or the wheel to zoom.
+- **Wild monsters** of each region's kind, stronger the farther from Hearthvale. Now and then a ✨ rare one shines and keeps its distance: beat it and it joins you.
+- **Treasure.** Chests hide on peaks, isles and in ruins: coins, free dice, sometimes a monster.
+- **Home stones.** Touch one and you can travel back to it from the world map; beaten, you wake at the last one touched.
+- **The eight legendary beasts** (the eight UR) wait on the eight hardest-to-reach places of the land; beaten, each joins you.
+
+## Traits
+
+Every monster has one trait, stronger the rarer it is. Field traits work while the monster is in the team: Lucky (more rare monsters, richer chests, a roll may come up one rarity higher), Wealth (more coins), Studious (more experience), Treasure Nose (richer chests, nearby chests on the map). Fighting traits: Keen Eye, Quick Start, Regrowth, Counter, Nimble, Thorns, Stubborn, Double Hit, Armour Break, Bulwark, Drain, and team-wide Rally, Protector and Tailwind.
+
+## The leaderboard and the market
+
 - **Leaderboard.** Team power, monsters collected and coins earned, for everyone who plays on ywchen0711.github.io (the lobby's account; a guest is an anonymous account, and the name is the lobby's).
 - **Market.** List a monster for coins or for a monster you want; another player takes it and the coins or the monster come to you the next time you play. Taking a listing happens in one step on the server, so two players can never both get it.
 - **Cloud save.** The game is saved to the lobby's account too, so it continues on any device.
