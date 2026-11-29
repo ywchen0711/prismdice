@@ -1,0 +1,5 @@
+art/raw/
+node_modules/
+__pycache__/
+assets/mon/*_a.png
+assets/mon/*_b.png

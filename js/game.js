@@ -1,0 +1,99 @@
+// The tamer's state and the rules that change it: coins, the monsters owned (each with its level, experience and
+// stars), the team of three, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
+// training, selling, the rewards of a fight. Saved in the browser.
+import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity } from './data.js';
+
+const KEY = 'prismdice-save-v1';
+export const S = { coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
+export function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.mons) Object.assign(S, v); return !!(v && v.mons); } catch (e) { return false; } }
+export function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { /* private mode */ } }
+export const hasSave = () => { try { return !!localStorage.getItem(KEY); } catch (e) { return false; } };
+export function reset() { try { localStorage.removeItem(KEY); } catch (e) { /* */ } location.reload(); }
+
+// ---------------------------------------------------------------- a monster's numbers
+export const xpNeed = (lv) => Math.round(18 * Math.pow(lv, 1.55));
+export function stats(m) {
+  const B = MON[m.id], k = (1 + 0.085 * (m.lv - 1)) * (1 + 0.12 * (m.star || 0));
+  return { hp: Math.round(B.hp * k), atk: Math.round(B.atk * k), def: Math.round(B.def * k), spd: Math.round(B.spd * (1 + 0.02 * (m.lv - 1)) * (1 + 0.05 * (m.star || 0))) };
+}
+export const power = (m) => { const s = stats(m); return Math.round(s.hp / 10 + s.atk * 1.4 + s.def + s.spd * 0.8); };
+export const teamPower = () => S.team.map(byUid).filter(Boolean).reduce((a, m) => a + power(m), 0);
+export const byUid = (u) => S.mons.find((m) => m.uid === u);
+export const trainCost = (m) => Math.round(8 * m.lv * m.lv * ({ N: 1, R: 1.4, SR: 2, SSR: 3, UR: 4.5 })[MON[m.id].ra]);
+export const sellPrice = (m) => Math.round(RARITY[MON[m.id].ra].sell * (1 + m.lv * 0.06) * (1 + (m.star || 0) * 0.5));
+
+// a new monster for the tamer: a second copy raises the first one's stars instead (to its rarity's limit), and a copy
+// beyond that is turned into coins
+export function gain(id, lv = 1) {
+  S.seen[id] = 1; S.owned[id] = 1;
+  const ra = MON[id].ra, have = S.mons.find((m) => m.id === id);
+  if (have) {
+    if ((have.star || 0) < RARITY[ra].stars) { have.star = (have.star || 0) + 1; return { kind: 'star', mon: have }; }
+    const c = RARITY[ra].spare; S.coins += c; return { kind: 'coins', coins: c, mon: have };
+  }
+  const m = { uid: S.uid++, id, lv, xp: 0, star: 0 }; S.mons.push(m);
+  if (S.team.length < 3) S.team.push(m.uid);
+  return { kind: 'new', mon: m };
+}
+
+// ---------------------------------------------------------------- dice
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+export function rollRarity(odds) { let r = Math.random() * 100; for (let i = 0; i < 5; i++) { r -= odds[i]; if (r < 0) return RARITIES[i]; } return RARITIES[odds.findLastIndex((x) => x > 0)]; }
+export function roll(die) {
+  const D = DICE[die]; if (S.coins < D.price) return null;
+  S.coins -= D.price; S.rolls++;
+  const ra = rollRarity(D.odds), mon = pick(byRarity(ra)), res = gain(mon.id);
+  save(); return { ra, id: mon.id, face: 1 + RARITIES.indexOf(ra) + (ra === 'UR' ? 1 : 0), ...res };
+}
+
+// ---------------------------------------------------------------- the shop: a few plain monsters for sale, restocked
+export function restock(force = false) {
+  if (!force && S.shop.length && S.wins - S.shopAt < 5) return;
+  const best = ZONE_IDS.indexOf(S.zone), pool = MONSTERS.filter((m) => m.ra === 'N' || (m.ra === 'R' && best >= 1) || (m.ra === 'SR' && best >= 3));
+  S.shop = Array.from({ length: 6 }, (_, i) => { const m = pick(i < 4 ? pool.filter((x) => x.ra === 'N') : pool); return { id: m.id, price: Math.round(RARITY[m.ra].sell * 3.2 * (0.85 + Math.random() * 0.3)), sold: false }; });
+  S.shopAt = S.wins;
+}
+export function buy(i) { const it = S.shop[i]; if (!it || it.sold || S.coins < it.price) return null; S.coins -= it.price; it.sold = true; const r = gain(it.id); save(); return r; }
+export const restockCost = () => 50 + ZONE_IDS.indexOf(S.zone) * 120;
+
+export function train(m) { const c = trainCost(m), cap = RARITY[MON[m.id].ra].cap; if (m.lv >= cap || S.coins < c) return false; S.coins -= c; m.lv++; m.xp = 0; save(); return true; }
+export function sell(m) {
+  if (S.mons.length <= 1) return false;
+  S.coins += sellPrice(m); S.mons = S.mons.filter((x) => x !== m); S.team = S.team.filter((u) => u !== m.uid);
+  if (!S.team.length && S.mons.length) S.team.push(S.mons[0].uid);
+  save(); return true;
+}
+export function toggleTeam(m) {
+  if (S.team.includes(m.uid)) { if (S.team.length > 1) S.team = S.team.filter((u) => u !== m.uid); }
+  else if (S.team.length < 3) S.team.push(m.uid); else { S.team.shift(); S.team.push(m.uid); }
+  save();
+}
+
+// ---------------------------------------------------------------- fights
+// the foes of a land's stage: three (the tenth stage its master, one rank rarer, with two attendants)
+export function foes(zone, stage) {
+  const Z = ZONES[zone], lv = Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * ((stage - 1) / (STAGES - 1))), out = [];
+  const pool = (ra) => MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el));
+  const n = zone === 'meadow' ? (stage === 1 ? 1 : stage <= 4 ? 2 : 3) : 3;   // (the first fights gentler: one foe, then two)
+  for (let i = 0; i < n; i++) {
+    let ra; if (stage === STAGES && i === 1) ra = Z.boss; else { let r = Math.random() * 100; ra = 'N'; for (let k = 0; k < 5; k++) { r -= Z.ra[k]; if (r < 0) { ra = RARITIES[k]; break; } } }
+    const p = pool(ra).length ? pool(ra) : byRarity(ra), m = pick(p);
+    out.push({ uid: -1 - i, id: m.id, lv: Math.max(1, lv + (stage === STAGES && i === 1 ? 2 : Math.floor(Math.random() * 3) - 1)), star: 0, boss: stage === STAGES && i === 1 });
+  }
+  return out;
+}
+// what a win brings: coins, experience to the team (levels gained), the next stage or land opened
+export function reward(zone, stage, won, team) {
+  const Z = ZONES[zone], out = { coins: 0, ups: [], opened: null };
+  for (const f of team.foesSeen || []) S.seen[f] = 1;
+  if (!won) { save(); return out; }
+  out.coins = Math.round(Z.pay * (1 + (stage - 1) * 0.12) * (stage === STAGES ? 3 : 1) * (0.9 + Math.random() * 0.2));
+  S.coins += out.coins; S.wins++;
+  const xp = Math.round(12 * Math.pow(Z.lv[1], 1.25) * (stage === STAGES ? 2 : 1));
+  for (const u of S.team) { const m = byUid(u); if (!m) continue; const cap = RARITY[MON[m.id].ra].cap; m.xp += xp; let up = 0; while (m.lv < cap && m.xp >= xpNeed(m.lv)) { m.xp -= xpNeed(m.lv); m.lv++; up++; } if (m.lv >= cap) m.xp = 0; if (up) out.ups.push([m, up]); }
+  const cur = S.stage[zone] || 1;
+  if (stage >= cur) { S.stage[zone] = Math.min(STAGES, stage + 1); S.best[zone] = Math.max(S.best[zone] || 0, stage); }
+  if (stage === STAGES) { const nx = ZONE_IDS[ZONE_IDS.indexOf(zone) + 1]; if (nx && !S.stage[nx]) { S.stage[nx] = 1; S.best[nx] = 0; out.opened = nx; } }
+  save(); return out;
+}
+export const zoneOpen = (z) => !!S.stage[z];
