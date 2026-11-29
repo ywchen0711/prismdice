@@ -113,3 +113,5 @@ body.wet #tDive { display: grid; }
 /* under the sea: the picture washed blue, lighter toward the top where the surface is */
 #uw { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 1; background: linear-gradient(rgba(90, 170, 255, 0.28), rgba(20, 60, 150, 0.5)); }
 body.underwater.exploring #uw { display: block; }
+.hpb .mk { font-size: 13px; min-height: 15px; letter-spacing: 1px; }
+.tac select { max-width: 70vw; }

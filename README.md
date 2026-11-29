@@ -25,6 +25,12 @@ Tap to play; the layout works upright and sideways. Add it to the home screen fo
 - **Home stones.** Touch one and you can travel back to it from the world map; beaten, you wake at the last one touched.
 - **The eight legendary beasts** (the eight UR) wait on the eight hardest-to-reach places of the land; beaten, each joins you.
 
+## Battles
+
+Battles run in real time on a little island: all six monsters move and strike at once, each by its **tactics**, set beforehand for every monster (presets: Vanguard, Shooter, Tank, Healer, Assassin; or each setting by itself): whom to go for (nearest, weakest, one it beats, strongest, the back row, whoever hits its friends), where to stand (charge in, keep away, guard a friend), when to use its art (as soon as ready, when foes bunch up, when a friend is hurt, saved for a strong foe) and when to fall back. Water, bolt, ice and light shoot from afar; the rest close in.
+
+Every art leaves a mark (wet, burning, chilled, holy, cursed) and the next element to land on it sets off a reaction: wet + bolt shocks and stuns, wet + ice freezes, wet + fire boils, chilled + earth shatters, chilled + fire melts, burning + grass spreads the fire, burning + water blinds with steam, holy + dark eclipses, cursed + light purifies. Earth taunts and shields, grass and light heal, and SSR and UR have a great area art. The wild ones use tactics and reactions too, and are a little tougher than their numbers: a well-matched team beats a stronger one that is not.
+
 ## Traits
 
 Every monster has one trait, stronger the rarer it is. Field traits work while the monster is in the team: Lucky (more rare monsters, richer chests, a roll may come up one rarity higher), Wealth (more coins), Studious (more experience), Treasure Nose (richer chests, nearby chests on the map). Fighting traits: Keen Eye, Quick Start, Regrowth, Counter, Nimble, Thorns, Stubborn, Double Hit, Armour Break, Bulwark, Drain, and team-wide Rally, Protector and Tailwind.

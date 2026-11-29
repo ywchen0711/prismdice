@@ -6,11 +6,12 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText } from './data.js';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=16';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=17';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=3';
 import { Stage, Die } from './stage.js';
-import { fight, ARTS } from './battle.js';
+import { fight, ARTS, REACT, MARK_ICON } from './battle.js?v=17';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=17';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -156,6 +157,10 @@ function helpModal() {
       <li>${L('碰過的歸家石可以從地圖傳送；戰敗會回到最後碰過的歸家石。', 'Home stones you touched can be travelled to from the map; beaten, you wake at the last one.')}</li></ul>`)
     + sec(L('可以探索的地方', 'Places to explore'), `<ul><li>${L('金色光柱：攀爬難關，登頂寶箱有大獎。', 'Golden beams: climbs with big prizes at the top.')}</li>`
       + PLACES.map((p) => `<li>${p.icon} <b>${regionName(p.id) || p.id}</b>：${L(p.how[0], p.how[1])}${S.visited && S.visited[p.id] ? ' ✓' : ''}</li>`).join('') + `<li>${L('第一次發現秘境會得到獎勵。', 'Finding a hidden place the first time brings a reward.')}</li></ul>`)
+    + sec(L('戰鬥', 'Battles'), `<ul><li>${L('即時戰鬥：雙方在戰場上自由移動，照各自的「戰術」行動（在「怪物」裡點一隻怪物設定）。水、雷、冰、光是遠程，其他會衝上去近戰。', 'Real time: both sides move freely and act by their tactics (set them by tapping a monster under Monsters). Water, bolt, ice and light shoot from afar; the rest close in.')}</li>
+      <li>${L('招式會在敵人身上留下標記（💧濕、🔥燃燒、❄️冰冷、✨聖印、🌑詛咒），下一個屬性打中標記就會「反應」：', 'Arts leave marks (💧 wet, 🔥 burning, ❄️ chilled, ✨ holy, 🌑 curse); the next element to hit a mark sets off a reaction:')}</li></ul>`
+      + REACT.map(([mk, e, nm, x, ex]) => `<div>${MARK_ICON[mk]} + ${ELEMENTS[e].icon} → <b>${L(nm[0], nm[1])}</b> ×${x}${ex === 'stun' ? L('，暈眩', ', stun') : ex === 'freeze' ? L('，冰凍 2 秒', ', frozen 2 s') : ex === 'spread' ? L('，火勢蔓延', ', the fire spreads') : ex === 'blind' ? L('，目盲（攻擊變慢）', ', blinded (slower blows)') : ''}</div>`).join('')
+      + `<div class="small">${L('土會嘲諷敵人並加護盾；草、光會補血；SSR、UR 有範圍大招。敵人也會用戰術和反應，搭配好屬性和站位才打得贏。', 'Earth taunts and shields; grass and light heal; SSR and UR have a great area art. Foes use tactics and reactions too: a well-matched team wins.')}</div>`)
     + sec(L('屬性相剋（×1.5，被剋 ×0.7）', 'Elements (×1.5 strong, ×0.7 weak)'), E.map((e) => `<div>${ELEMENTS[e].icon} ${ELEMENTS[e].name} → ${ELEMENTS[e].strong.map(elTag).join(' ') || '—'}</div>`).join(''))
     + sec(L('特性', 'Traits'), Object.values(TRAITS).map((t) => `<div><b style="color:${t.field ? 'var(--gold)' : '#9ad8ff'}">${t.name}</b>：${t.desc}</div>`).join('') + `<div class="small">${L('金色的放在隊伍裡就有效。', 'Gold ones work while in the team.')}</div>`)
     + sec(L('骰子機率', 'Dice odds'), DICE_IDS.map((d) => `<div>${DICE[d].name} 🪙${fmt(DICE[d].price)}：${DICE[d].odds.map((o, i) => (o ? `${RARITIES[i]} ${o}%` : '')).filter(Boolean).join('、')}</div>`).join('')));
@@ -193,7 +198,8 @@ async function go(z, stage, wild) {
   const bars = new Map();
   const view = {
     speed: () => spd,
-    bars(all) { this._all = all; for (const u of all) { let e = bars.get(u); if (!e) { e = h('div', 'hpb' + (u.side ? ' foe' : ''), `<div>${nick(u.B, u.m)} Lv${u.m.lv}</div><div class="b"><i></i></div><div class="sh"></div><div class="hpn"></div>`); hud.append(e); bars.set(u, e); }
+    bars(all, icons) { this._all = all; if (icons) this._icons = icons; for (const u of all) { let e = bars.get(u); if (!e) { e = h('div', 'hpb' + (u.side ? ' foe' : ''), `<div>${nick(u.B, u.m)} Lv${u.m.lv}</div><div class="b"><i></i></div><div class="sh"></div><div class="hpn"></div><div class="mk"></div>`); hud.append(e); bars.set(u, e); }
+      if (u.marks && this._icons) e.querySelector('.mk').textContent = Object.keys(u.marks).map((k) => this._icons[k] || '').join('');
       const p = st.screen(u.o.home.clone().add(new THREE.Vector3(0, u.o.s + 0.25, 0))); e.style.left = p.x + 'px'; e.style.top = (p.y - 30) + 'px'; e.querySelector('i').style.width = (100 * Math.max(0, u.hp) / u.max) + '%'; e.querySelector('.sh').style.width = Math.min(100, 100 * u.shield / u.max) + '%';
       e.querySelector('.hpn').textContent = `${Math.max(0, Math.ceil(u.hp))}/${u.max}`; e.style.opacity = u.hp > 0 || (u.o && u.o.alive) ? 1 : 0; } },
     num(u, n, col, note = '') { if (this._all) this.bars(this._all); const p = st.screen(u.o.home.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, u.o.s * 0.7, 0))); const e = h('div', 'num', `${n}${note ? `<small>${note}</small>` : ''}`); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.color = col; fly.append(e); setTimeout(() => e.remove(), 950); },
@@ -307,6 +313,14 @@ function showMon(B, m) {
     const rn = h('button', 'btn alt', L('✏️ 改名', '✏️ Rename'));
     rn.onclick = () => { const v = prompt(L('幫牠取個名字（最多 12 個字，留空恢復原名）', 'A name for it (up to 12 letters; empty for its own)'), m.nick || ''); if (v === null) return; m.nick = v.trim().slice(0, 12) || undefined; save(); mm.remove(); render(); showMon(B, m); };
     row.append(t, tr, rn, sl); box.append(row);
+    // its tactics: a preset, or each setting by itself
+    const ai = aiOf(m), tac = h('div', 'tac', `<h3 style="color:var(--gold);margin:12px 0 6px">⚙️ ${L('戰術（戰鬥時自動照這樣打）', 'Tactics (how it fights by itself)')}</h3>`);
+    const pr = h('div', 'row'); for (const [k, P] of Object.entries(PRESETS)) { const b = h('button', 'mini', P.name); b.style.cssText = 'padding:4px 10px;border-radius:10px;border:2px solid var(--edge2);background:rgba(40,28,74,.85)'; b.onclick = () => { m.ai = { ...P.ai }; save(); mm.remove(); showMon(B, m); }; pr.append(b); } tac.append(pr);
+    for (const [k, O] of Object.entries(OPTS)) { const r = h('div', 'row'); r.style.marginTop = '6px'; const sel = h('select'); sel.style.cssText = 'font:inherit;padding:4px 8px;border-radius:8px;border:2px solid var(--edge2);background:#2a1a4a;color:#fff';
+      for (const [v, nm] of Object.entries(O.opts)) { const op = new Option(L(nm[0], nm[1]), v); if (String(ai[k]) === v) op.selected = true; sel.append(op); }
+      sel.onchange = () => { m.ai = { ...aiOf(m), [k]: k === 'retreat' ? +sel.value : sel.value }; save(); };
+      r.append(h('span', '', O.name + '：'), sel); tac.append(r); }
+    box.append(tac);
     t.onclick = () => { toggleTeam(m); sfx('ok'); mm.remove(); home(); render(); };
     tr.onclick = () => { if (train(m)) { sfx('heal'); mm.remove(); render(); showMon(B, m); } };
     sl.onclick = () => { if (confirm(L(`確定要賣掉 ${B.name}？`, `Sell ${B.name}?`)) && sell(m)) { sfx('chest'); mm.remove(); home(); render(); } };
