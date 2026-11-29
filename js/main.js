@@ -6,7 +6,7 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText } from './data.js';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=15';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=16';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=3';
 import { Stage, Die } from './stage.js';

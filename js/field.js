@@ -30,7 +30,8 @@ export const PLACES = [
   { id: 'cloud', kind: 'sky', icon: '☁️', at: [SKY[0][0], SKY[0][1]], how: ['東方之海的上升氣流，把你吹上雲端', "an updraught in the Eastern Sea blows you up to the clouds"] },
   { id: 'clocktower', kind: 'sky', icon: '⚙️', at: [TOWER.x, TOWER.z], how: ['機關島上的高塔，一層層往上爬', 'the tower on Clockwork Isle: climb floor by floor'] },
 ];
-const PW = 0.3, PH = 1.5;
+// the body that bumps into things: about as tall as the picture of the leader
+const PW = 0.3, PH = 1.1;
 
 export class Field {
   constructor(st, art) { this.st = st; this.art = art; this.g = new THREE.Group(); this.g.visible = false; st.scene.add(this.g); this.chunks = new Map(); this.wild = []; this.team = []; this.trail = []; this.paused = true; this.ready = false; this.cool = 0; this.sweep = 0; this.spawnT = 0; }
@@ -95,6 +96,15 @@ export class Field {
     if (wet !== this.camWet || !this.st.scene.fog) { this.camWet = wet; this.st.scene.background = new THREE.Color(wet ? 0x1a4a8a : 0x9adcff); this.st.scene.fog = wet ? new THREE.Fog(0x1a4a8a, 2, 22) : new THREE.Fog(0x9adcff, view * 0.55, view * 0.95); }
   }
   // ---------------------------------------------------------------- the team
+  // the leader's shadow on whatever is under it: where a jump will come down
+  shadow() {
+    if (!this.shad) { this.shad = new THREE.Mesh(new THREE.CircleGeometry(0.42, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.45, depthWrite: false })); this.shad.rotation.x = -Math.PI / 2; this.shad.renderOrder = 2; this.g.add(this.shad); }
+    const P = this.P, x = Math.floor(P.x), z = Math.floor(P.z); let y = -1;
+    for (let yy = Math.floor(P.y + 0.01); yy > Math.floor(P.y) - 24 && yy > 0; yy--) { const id = get(x, yy - 1, z); if (solid(id) || id === B.water) { y = yy; break; } }
+    if (y < 0) { this.shad.visible = false; return; }
+    const hgt = Math.max(0, P.y - y), k = Math.max(0.35, 1 - hgt / 10); this.shad.visible = true;
+    this.shad.position.set(P.x, (get(x, y - 1, z) === B.water ? SEA + 0.84 : y) + 0.03, P.z); this.shad.scale.setScalar(k); this.shad.material.opacity = 0.45 * k;
+  }
   setTeam(ids) {
     for (const t of this.team) this.g.remove(t.o); this.team = ids.map((id) => ({ id, o: this.sprite(id) }));
     this.trail = Array.from({ length: 40 }, () => this.pos); this.team.forEach((t) => this.g.add(t.o));
@@ -124,6 +134,8 @@ export class Field {
       if (!this.blocked(P.x + ax, P.y, P.z + az)) { P.x += ax; P.z += az; continue; }
       // a step of one block is walked up
       if ((P.ground || swim) && !this.blocked(P.x + ax, P.y + 1.01, P.z + az) && !this.blocked(P.x, P.y + 1.01, P.z)) { P.y += 1.01; P.x += ax; P.z += az; continue; }
+      // in the air, an edge missed by a little (its top under 0.6 above the feet) is stepped onto
+      if (!P.ground && !swim) { const top = Math.floor(P.y) + 1; if (top - P.y < 0.6 && P.vy < 4 && !this.blocked(P.x + ax, top + 0.01, P.z + az) && !this.blocked(P.x, top + 0.01, P.z)) { P.y = top + 0.01; P.x += ax; P.z += az; P.vy = 0; P.ground = true; continue; } }
       // swimming into a bank up to three blocks high: climbed out onto it
       if (swim) {
         const k = 4 / Math.max(1e-6, Math.hypot(ax, az)) * 0.35, tx = P.x + ax * k, tz = P.z + az * k, top = ground(tx, tz);
@@ -151,7 +163,8 @@ export class Field {
     // the steps the followers walk in: a new one whenever the leader has moved a little, up or down as well as along
     const last = this.trail[0]; if (!last || last.distanceTo(this.pos) > 0.12) { this.trail.unshift(this.pos); this.trail.length = 40; }
     const t = this.st.t;
-    this.team.forEach((m, i) => { const p = i === 0 ? this.pos : this.trail[Math.min(39, i * 8)]; m.o.position.set(p.x, p.y + (moving && !swim ? Math.abs(Math.sin(t * 12 + i)) * 0.18 : swim ? Math.sin(t * 3 + i) * 0.08 - 0.25 : 0), p.z); });
+    this.team.forEach((m, i) => { const p = i === 0 ? this.pos : this.trail[Math.min(39, i * 8)]; m.o.position.set(p.x, p.y + (moving && !swim && (i || P.ground) ? Math.abs(Math.sin(t * 12 + i)) * 0.12 : swim ? Math.sin(t * 3 + i) * 0.08 - 0.25 : 0), p.z); });
+    this.shadow();
   }
   camera(dt) {
     const c = this.cam; c.yaw += input.look; c.dist = Math.max(4, Math.min(26, c.dist + input.zoom * 1.2)); c.pitch = Math.max(-0.2, Math.min(1.4, c.pitch + input.lookY));
