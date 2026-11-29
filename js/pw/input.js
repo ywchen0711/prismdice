@@ -4,7 +4,9 @@ const KEYS = {
   ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right',
   Space: 'jump', KeyZ: 'a', Enter: 'a', KeyE: 'a', KeyX: 'b', Escape: 'menu', Backspace: 'b', KeyQ: 'turnL', KeyR: 'turnR', KeyT: 'lookUp', KeyG: 'lookDown', KeyC: 'view', Tab: 'map', ShiftLeft: 'run', ShiftRight: 'run', CapsLock: 'autorun', KeyF: 'autorun',
 };
-addEventListener('keydown', (e) => { const k = KEYS[e.code]; if (!k) return; if (!held.has(k)) down.add(k); held.add(k); e.preventDefault(); });
+// (typing in a text box - a name - the game's keys stand aside)
+const typing = (e) => e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
+addEventListener('keydown', (e) => { if (typing(e)) return; const k = KEYS[e.code]; if (!k) return; if (!held.has(k)) down.add(k); held.add(k); e.preventDefault(); });
 addEventListener('keyup', (e) => { const k = KEYS[e.code]; if (k) held.delete(k); });
 addEventListener('blur', () => held.clear());
 // a call, the home screen or another tab: let go of everything so nothing stays pressed

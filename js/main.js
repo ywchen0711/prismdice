@@ -6,7 +6,7 @@ import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
 import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText } from './data.js';
 import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY } from './game.js';
-import { Field, TIER, tierAt } from './field.js?v=12';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=15';
 import { REGIONS } from './pw/world.js';
 import * as NET from './online.js?v=3';
 import { Stage, Die } from './stage.js';
@@ -39,16 +39,18 @@ function frame() {
   const mus = h('button', 'mini', music.on ? '♪' : '♪̸'); mus.onclick = () => { setMusic(!music.on); render(); };
   top.append(lang, mus, h('div', 'small', 'v' + (window.PD_VER || ''))); ui.append(top);
   const nav = h('div', 'panel'); nav.id = 'nav';
-  for (const [id, ic, zh, en] of [['world', '🗺️', '探索', 'Explore'], ['dice', '🎲', '骰子', 'Dice'], ['shop', '🏪', '商店', 'Shop'], ['team', '🐾', '怪物', 'Monsters'], ['book', '📖', '圖鑑', 'Book'], ['online', '🌐', '線上', 'Online']]) {
-    const b = h('button', tab === id ? 'on' : '', `<span class="i">${ic}</span>${L(zh, en)}`); b.onclick = () => { tab = id; sfx('cursor'); world.paused = id !== 'world'; render(); }; nav.append(b);
+  for (const [id, ic, zh, en] of [['world', '🧭', '探索', 'Explore'], ['map', '🗺️', '地圖', 'Map'], ['dice', '🎲', '骰子', 'Dice'], ['shop', '🏪', '商店', 'Shop'], ['team', '🐾', '怪物', 'Monsters'], ['book', '📖', '圖鑑', 'Book'], ['online', '🌐', '線上', 'Online'], ['help', '❓', '說明', 'Help']]) {
+    const b = h('button', tab === id ? 'on' : '', `<span class="i">${ic}</span>${L(zh, en)}`);
+    b.onclick = () => { sfx('cursor'); if (id === 'map') { if (world.ready) mapModal(); return; } if (id === 'help') { helpModal(); return; } tab = id; world.paused = id !== 'world'; render(); }; nav.append(b);
   }
   ui.append(nav);
   const w = h('div', 'panel'); w.id = 'win'; ui.append(w); return w;
 }
 function toast(t) { const e = h('div', 'panel toast', t); ui.append(e); setTimeout(() => e.remove(), 1600); }
+const nick = (B, m) => (m && m.nick ? esc(m.nick) : B.name);
 function card(B, m, extra = '') {
   const c = h('div', 'card' + extra); c.style.setProperty('--rc', RARITY[B.ra].color);
-  c.innerHTML = `<span class="ra">${B.ra}</span><span class="el">${ELEMENTS[B.el].icon}</span><img src="${art(B.id)}" loading="lazy" alt=""><div class="nm">${B.name}</div><div class="tr${TRAITS[B.trait].field ? ' f' : ''}">${traitText(B)}</div>`
+  c.innerHTML = `<span class="ra">${B.ra}</span><span class="el">${ELEMENTS[B.el].icon}</span><img src="${art(B.id)}" loading="lazy" alt=""><div class="nm">${nick(B, m)}</div><div class="tr${TRAITS[B.trait].field ? ' f' : ''}">${traitText(B)}</div>`
     + (m ? `<div class="stars">${'★'.repeat(m.star || 0)}</div><div class="lv">Lv ${m.lv} · ${L('戰力', 'Pow')} ${fmt(power(m))}</div>` : `<div class="lv">No.${String(B.no).padStart(3, '0')}</div>`);
   return c;
 }
@@ -74,6 +76,8 @@ const recPower = (z) => { const Z = ZONES[z], lv = (Z.lv[0] + Z.lv[1]) / 2, ra =
 function regionName(r) { const R0 = REGIONS[r]; return R0 ? R0.name[LANG === 'en' ? 1 : 0] : ''; }
 function enterRegion(r) {
   const tier = TIER[r]; S.visited = S.visited || {}; const first = !S.visited[r]; S.visited[r] = 1; save();
+  const pl = PLACES.find((q) => q.id === r);
+  if (pl && first) { const Z = ZONES[tier || 'temple'], n = Math.round(Z.pay * 5), d = DICE_IDS[Math.min(4, Math.floor(ZONE_IDS.indexOf(tier || 'temple') / 2) + 1)]; S.coins += n; S.earned = (S.earned || 0) + n; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; save(); jingle('crystal'); loot([{ coins: n }, { die: d }], `${pl.icon} ${L('發現秘境：', 'Hidden place found: ')}${regionName(r)}`); return; }
   playMusic(tier ? (ZONES[tier].music === 'field' ? 'field' : ZONES[tier].music) : 'village');
   const rp = tier ? recPower(tier) : 0, tp = teamPower();
   toast(`${first ? L('發現：', 'Found: ') : ''}${regionName(r)}${tier ? '' : L('（村莊，很安全）', ' (a village: safe)')}` + (tier && tp < rp * 0.7 ? `<br><span style="color:var(--bad)">${L(`⚠ 這裡的怪物很強（建議戰力 ${fmt(rp)}）`, `⚠ Strong monsters here (suggested power ${fmt(rp)})`)}</span>` : ''));
@@ -131,10 +135,31 @@ function render() {
 function worldTab(w) {
   w.className = 'panel clear'; const r = world.reg, tier = r ? TIER[r] : null, Z = tier ? ZONES[tier] : null;
   const hud = h('div', 'panel', `<div style="font-size:18px;color:var(--gold)">${regionName(r) || ''}</div>` + (Z ? `<div class="small">Lv ${Z.lv[0]}–${Z.lv[1]} · 🪙 ${fmt(Z.pay)}+ · ${Z.els.map(elTag).join('')}</div>` : `<div class="small">${L('村莊：沒有怪物', 'A village: no monsters')}</div>`)
-    + `<div class="small">${L('搖桿／WASD 移動、⤒／空白鍵跳（按住 »／Shift 再跳是三格高跳）、拖曳轉視角。金色光柱是攀爬難關，登頂有大獎；越高的地方寶物越好、✨稀有怪物越多；八個險要之地有傳說之獸。', 'Stick / WASD to move, ⤒ / Space to jump (hold » / Shift for a three-block high jump), drag to look. Golden beams mark climbs with big prizes at the top; the higher, the richer the chests and the more ✨ rare monsters; legendary beasts wait in eight hard places.')}</div>`);
+    + `<div class="small">${L('操作與玩法請看下方「❓ 說明」。', 'See ❓ Help below for the controls and how to play.')}</div>`);
   hud.style.cssText = 'display:inline-block;padding:8px 12px;max-width:min(440px,92vw)';
-  const mapB = h('button', 'btn alt', L('🗺️ 地圖', '🗺️ Map')); mapB.style.marginLeft = '8px'; mapB.onclick = mapModal;
-  const row = h('div', 'row'); row.style.alignItems = 'flex-start'; row.append(hud, mapB); w.append(row);
+  const row = h('div', 'row'); row.style.alignItems = 'flex-start'; row.append(hud); w.append(row);
+}
+// the help: how to move, how the game goes, where to explore, which element beats which, the traits, the dice
+function helpModal() {
+  const E = Object.keys(ELEMENTS), sec = (t, body) => `<h3 style="color:var(--gold);margin:14px 0 6px">${t}</h3>${body}`;
+  const box = h('div', 'help', `<h2>${L('❓ 說明', '❓ Help')}</h2>`
+    + sec(L('操作', 'Controls'), `<table><tr><th></th><th>${L('電腦', 'Computer')}</th><th>iPad</th></tr>
+      <tr><td>${L('移動', 'Move')}</td><td>WASD / ←↑↓→</td><td>${L('左下搖桿', 'stick, bottom left')}</td></tr>
+      <tr><td>${L('跳', 'Jump')}</td><td>${L('空白鍵', 'Space')}</td><td>⤒</td></tr>
+      <tr><td>${L('奔跑／三格高跳', 'Run / high jump')}</td><td>${L('按住 Shift', 'hold Shift')}</td><td>${L('點 » 開關', 'tap » on/off')}</td></tr>
+      <tr><td>${L('潛水（在水裡）', 'Dive (in water)')}</td><td>${L('按住 C', 'hold C')}</td><td>${L('按住 ⤓', 'hold ⤓')}</td></tr>
+      <tr><td>${L('轉視角／縮放', 'Look / zoom')}</td><td>${L('拖曳滑鼠／滾輪', 'drag / wheel')}</td><td>${L('拖曳／雙指', 'drag / pinch')}</td></tr></table>`)
+    + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，三隻一隊自動戰鬥，打贏得金幣與經驗。', 'Touch wild monsters to fight; three on a side fight by themselves; wins pay coins and experience.')}</li>
+      <li>${L('金幣可以在「骰子」擲出新怪物（越貴越稀有，重複會升星），或在「商店」直接買。', 'Spend coins on dice (dearer dice roll rarer; duplicates gain stars) or buy in the shop.')}</li>
+      <li>${L('離爐心村越遠、越高、越深，怪物越強、獎勵越多。村莊裡沒有怪物。', 'The farther from Hearthvale, the higher and the deeper, the stronger the monsters and the richer the rewards. Villages have none.')}</li>
+      <li>${L('✨ 發光的稀有怪物會躲你，追上打倒就加入。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters run from you: beat one and it joins. Eight legends wait in the hardest places.')}</li>
+      <li>${L('碰過的歸家石可以從地圖傳送；戰敗會回到最後碰過的歸家石。', 'Home stones you touched can be travelled to from the map; beaten, you wake at the last one.')}</li></ul>`)
+    + sec(L('可以探索的地方', 'Places to explore'), `<ul><li>${L('金色光柱：攀爬難關，登頂寶箱有大獎。', 'Golden beams: climbs with big prizes at the top.')}</li>`
+      + PLACES.map((p) => `<li>${p.icon} <b>${regionName(p.id) || p.id}</b>：${L(p.how[0], p.how[1])}${S.visited && S.visited[p.id] ? ' ✓' : ''}</li>`).join('') + `<li>${L('第一次發現秘境會得到獎勵。', 'Finding a hidden place the first time brings a reward.')}</li></ul>`)
+    + sec(L('屬性相剋（×1.5，被剋 ×0.7）', 'Elements (×1.5 strong, ×0.7 weak)'), E.map((e) => `<div>${ELEMENTS[e].icon} ${ELEMENTS[e].name} → ${ELEMENTS[e].strong.map(elTag).join(' ') || '—'}</div>`).join(''))
+    + sec(L('特性', 'Traits'), Object.values(TRAITS).map((t) => `<div><b style="color:${t.field ? 'var(--gold)' : '#9ad8ff'}">${t.name}</b>：${t.desc}</div>`).join('') + `<div class="small">${L('金色的放在隊伍裡就有效。', 'Gold ones work while in the team.')}</div>`)
+    + sec(L('骰子機率', 'Dice odds'), DICE_IDS.map((d) => `<div>${DICE[d].name} 🪙${fmt(DICE[d].price)}：${DICE[d].odds.map((o, i) => (o ? `${RARITIES[i]} ${o}%` : '')).filter(Boolean).join('、')}</div>`).join('')));
+  modal(box);
 }
 // the whole land: you, the home stones (touched ones can be travelled to), the legends, chests near by for a treasure nose
 function mapModal() {
@@ -144,8 +169,9 @@ function mapModal() {
   if (teamBonus('treasure') > 0) for (const c of world.chests) if (!S.opened || !S.opened[c.id]) if (Math.hypot(c.pos.x - world.P.x, c.pos.z - world.P.z) < 160) dot(c.pos, '#ffcc40', 2.5);
   for (const hm of world.homes) dot(hm.pos, S.homes && S.homes[hm.id] ? '#6fd8ff' : '#556070', 3.5);
   for (const Lg of world.legends) if (!S.legends || !S.legends[Lg.id]) { x.font = '14px sans-serif'; x.fillStyle = '#ff7ac8'; x.fillText('★', Lg.pos.x / S4 - 6, Lg.pos.z / S4 + 5); }
+  for (const pl of PLACES) { x.font = '16px sans-serif'; x.globalAlpha = S.visited && S.visited[pl.id] ? 1 : 0.55; x.fillText(pl.icon, pl.at[0] / S4 - 8, pl.at[1] / S4 + 6); x.globalAlpha = 1; }
   dot(world.pos, '#ff4060', 5);
-  box.append(h('h2', '', L('世界地圖', 'World map')), cv, h('div', 'small', L('紅點是你；藍點是觸碰過的歸家石（點它傳送）；灰點是還沒去過的；粉紅★是傳說之獸；有「尋寶」特性時會標出附近的寶箱。', 'Red: you. Blue: home stones you have touched (tap one to travel). Grey: not yet. Pink ★: a legendary beast. With a Treasure Nose, nearby chests show.')));
+  box.append(h('h2', '', L('世界地圖', 'World map')), cv, h('div', 'small', L('紅點是你；藍點是觸碰過的歸家石（點它傳送）；灰點是還沒去過的；粉紅★是傳說之獸；有「尋寶」特性時會標出附近的寶箱。', 'Red: you. Blue: home stones you have touched (tap one to travel). Grey: not yet. Pink ★: a legendary beast. With a Treasure Nose, nearby chests show.')), h('div', 'small', L('🕳️ 洞穴、🐚 海底、☁️⚙️ 天空：秘境（淡色的還沒發現）。', '🕳️ caves, 🐚 under the sea, ☁️⚙️ in the sky: hidden places (faint ones not yet found).')));
   cv.onclick = (e) => { const r = cv.getBoundingClientRect(), mx = (e.clientX - r.left) / r.width * cv.width * S4, mz = (e.clientY - r.top) / r.height * cv.height * S4;
     const hm = world.homes.filter((q) => S.homes && S.homes[q.id]).sort((a, b) => Math.hypot(a.pos.x - mx, a.pos.z - mz) - Math.hypot(b.pos.x - mx, b.pos.z - mz))[0];
     if (hm && Math.hypot(hm.pos.x - mx, hm.pos.z - mz) < 40) { world.warpHome(hm.id); sfx('warp'); m.remove(); toast(L(`傳送到 ${hm.name[0]}`, `Travelled to ${hm.name[1]}`)); } };
@@ -167,7 +193,7 @@ async function go(z, stage, wild) {
   const bars = new Map();
   const view = {
     speed: () => spd,
-    bars(all) { this._all = all; for (const u of all) { let e = bars.get(u); if (!e) { e = h('div', 'hpb' + (u.side ? ' foe' : ''), `<div>${u.B.name} Lv${u.m.lv}</div><div class="b"><i></i></div><div class="sh"></div><div class="hpn"></div>`); hud.append(e); bars.set(u, e); }
+    bars(all) { this._all = all; for (const u of all) { let e = bars.get(u); if (!e) { e = h('div', 'hpb' + (u.side ? ' foe' : ''), `<div>${nick(u.B, u.m)} Lv${u.m.lv}</div><div class="b"><i></i></div><div class="sh"></div><div class="hpn"></div>`); hud.append(e); bars.set(u, e); }
       const p = st.screen(u.o.home.clone().add(new THREE.Vector3(0, u.o.s + 0.25, 0))); e.style.left = p.x + 'px'; e.style.top = (p.y - 30) + 'px'; e.querySelector('i').style.width = (100 * Math.max(0, u.hp) / u.max) + '%'; e.querySelector('.sh').style.width = Math.min(100, 100 * u.shield / u.max) + '%';
       e.querySelector('.hpn').textContent = `${Math.max(0, Math.ceil(u.hp))}/${u.max}`; e.style.opacity = u.hp > 0 || (u.o && u.o.alive) ? 1 : 0; } },
     num(u, n, col, note = '') { if (this._all) this.bars(this._all); const p = st.screen(u.o.home.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.6, u.o.s * 0.7, 0))); const e = h('div', 'num', `${n}${note ? `<small>${note}</small>` : ''}`); e.style.left = p.x + 'px'; e.style.top = p.y + 'px'; e.style.color = col; fly.append(e); setTimeout(() => e.remove(), 950); },
@@ -268,7 +294,7 @@ function teamTab(w) {
 }
 function showMon(B, m) {
   const box = h('div', ''), s = m ? stats(m) : { hp: B.hp, atk: B.atk, def: B.def, spd: B.spd }, [an] = ARTS[B.el];
-  const d = h('div', 'detail', `<img src="${art(B.id)}" alt=""><div><div style="font-size:24px">${B.name}</div><div class="small">${LANG === 'en' ? '' : ''}No.${String(B.no).padStart(3, '0')} · <span style="color:${RARITY[B.ra].color}">${B.ra}</span> · ${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name}</div>`
+  const d = h('div', 'detail', `<img src="${art(B.id)}" alt=""><div><div style="font-size:24px">${nick(B, m)}${m && m.nick ? `<span class="small"> · ${B.name}</span>` : ''}</div><div class="small">${LANG === 'en' ? '' : ''}No.${String(B.no).padStart(3, '0')} · <span style="color:${RARITY[B.ra].color}">${B.ra}</span> · ${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name}</div>`
     + (m ? `<div class="stars">${'★'.repeat(m.star || 0)}${'☆'.repeat(RARITY[B.ra].stars - (m.star || 0))}</div><div>Lv ${m.lv} / ${RARITY[B.ra].cap}${m.lv < RARITY[B.ra].cap ? ` <span class="small">EXP ${m.xp}/${xpNeed(m.lv)}</span>` : ''}</div>` : '')
     + `<table><tr><td>HP</td><td>${fmt(s.hp)}</td><td>${L('攻擊', 'ATK')}</td><td>${s.atk}</td></tr><tr><td>${L('防禦', 'DEF')}</td><td>${s.def}</td><td>${L('速度', 'SPD')}</td><td>${s.spd}</td></tr></table>`
     + `<div style="margin-top:6px;color:${TRAITS[B.trait].field ? 'var(--gold)' : '#9ad8ff'}">${L('特性', 'Trait')}：${traitText(B)}<div class="small">${TRAITS[B.trait].desc}${TRAITS[B.trait].field ? L('（放在隊伍裡就有效）', ' (works while in the team)') : ''}</div></div><div class="small" style="margin-top:6px">${L('招式', 'Art')}：${L(an[0], an[1])}${B.ra === 'SSR' || B.ra === 'UR' ? L('（全體）', ' (all foes)') : ''}<br>${L('剋', 'Strong vs')} ${ELEMENTS[B.el].strong.map(elTag).join('') || '—'} · ${L('怕', 'Weak to')} ${Object.keys(ELEMENTS).filter((e) => ELEMENTS[e].strong.includes(B.el)).map(elTag).join('') || '—'}</div></div>`);
@@ -278,7 +304,9 @@ function showMon(B, m) {
     const inT = S.team.includes(m.uid), t = h('button', 'btn', inT ? L('移出隊伍', 'Leave team') : L('加入隊伍', 'Join team'));
     const cap = RARITY[B.ra].cap, tc = trainCost(m), tr = h('button', 'btn gold', m.lv >= cap ? L('已滿級', 'Max level') : `${L('訓練', 'Train')} 🪙${fmt(tc)}`); tr.disabled = m.lv >= cap || S.coins < tc;
     const sl = h('button', 'btn alt', `${L('賣掉', 'Sell')} 🪙${fmt(sellPrice(m))}`); sl.disabled = S.mons.length <= 1;
-    row.append(t, tr, sl); box.append(row);
+    const rn = h('button', 'btn alt', L('✏️ 改名', '✏️ Rename'));
+    rn.onclick = () => { const v = prompt(L('幫牠取個名字（最多 12 個字，留空恢復原名）', 'A name for it (up to 12 letters; empty for its own)'), m.nick || ''); if (v === null) return; m.nick = v.trim().slice(0, 12) || undefined; save(); mm.remove(); render(); showMon(B, m); };
+    row.append(t, tr, rn, sl); box.append(row);
     t.onclick = () => { toggleTeam(m); sfx('ok'); mm.remove(); home(); render(); };
     tr.onclick = () => { if (train(m)) { sfx('heal'); mm.remove(); render(); showMon(B, m); } };
     sl.onclick = () => { if (confirm(L(`確定要賣掉 ${B.name}？`, `Sell ${B.name}?`)) && sell(m)) { sfx('chest'); mm.remove(); home(); render(); } };

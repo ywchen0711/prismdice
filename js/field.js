@@ -5,7 +5,7 @@
 // now and then a rare one shines (beat it and it joins you). Chests hide in hard places; home stones, once touched,
 // let you come back; and on the eight hardest-to-reach spots of the land wait the eight legendary beasts.
 import * as THREE from 'three';
-import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, solid, seeThrough, B, regionAt, REGIONS, ground, PARKOUR } from './pw/world.js';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY } from './pw/world.js';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
 import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js';
 import { foes } from './game.js';
@@ -20,6 +20,16 @@ const LEGENDS = ['jianmu', 'leviathan', 'goldcrow', 'leize', 'yellowdragon', 'to
 const texCache = {};
 const tex = (url) => { if (!texCache[url]) { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; texCache[url] = t; } return texCache[url]; };
 const fluid = (id) => id === B.water || id === B.lava;
+// the hidden places: caves under the land, the drowned city under the sea, the isles in the sky
+export const PLACES = [
+  { id: 'deep', kind: 'cave', icon: '🕳️', at: [DEEP.c[0], DEEP.c[1]], how: ['深岩島中央的大洞，一路往下走', 'the great hole in the middle of Deepholm: go down and down'] },
+  { id: 'delvers', kind: 'cave', icon: '🕳️', at: [1150, 116], how: ['幽深地底裡的掘地人村莊', "a village of diggers inside Hollowdeep"] },
+  { id: 'noonhall', kind: 'cave', icon: '🕳️', at: [NOON.x, NOON.z], how: ['古都遺跡底下，找通往地下的階梯', 'under Old Lumera: find the stair down'] },
+  { id: 'abyss', kind: 'cave', icon: '🕳️', at: [SPIRE.x, SPIRE.z], how: ['稜晶尖塔底下的深淵', 'the depths under the Prism Spire'] },
+  { id: 'vael', kind: 'sea', icon: '🐚', at: VAEL.c, how: ['珊瑚群島南邊的海裡，潛水下去', 'in the sea south of the Coral Isles: dive down'] },
+  { id: 'cloud', kind: 'sky', icon: '☁️', at: [SKY[0][0], SKY[0][1]], how: ['東方之海的上升氣流，把你吹上雲端', "an updraught in the Eastern Sea blows you up to the clouds"] },
+  { id: 'clocktower', kind: 'sky', icon: '⚙️', at: [TOWER.x, TOWER.z], how: ['機關島上的高塔，一層層往上爬', 'the tower on Clockwork Isle: climb floor by floor'] },
+];
 const PW = 0.3, PH = 1.5;
 
 export class Field {
@@ -30,12 +40,14 @@ export class Field {
     t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.colorSpace = THREE.SRGBColorSpace; t.generateMipmaps = false;
     setAtlas(info); say && say(); await new Promise((r) => setTimeout(r, 40));
     generate();
+    // the original opened the abyss, the Noon Halls and the tower's floors as its story went: here they are open from the start
+    for (const g of GATES) { for (const [x, y, z] of g.blocks) set(x, y, z, B.air); g.isOpen = true; }
     // the original's models (palms, rocks, lamps, signs) stand on invisible posts; the models are not drawn here, so
     // the posts go too: no invisible walls to walk into, nothing unseen to land on and seem to stand in the air
     { const d = W.data, post = B.post; for (let i = 0; i < d.length; i++) if (d[i] === post) d[i] = 0; }
     this.mat = new THREE.MeshLambertMaterial({ map: t, vertexColors: true });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(WX * 3, WZ * 3).translate(WX / 2, -WZ / 2, 0), new THREE.MeshPhongMaterial({ color: 0x2f7fd8, specular: 0x9fd8ff, shininess: 60, transparent: true, opacity: 0.78 }));
-    water.rotation.x = -Math.PI / 2; water.position.y = SEA + 0.82; this.g.add(water);
+    water.material.side = THREE.DoubleSide; water.rotation.x = -Math.PI / 2; water.position.y = SEA + 0.82; this.g.add(water);
     // chests, home stones, the legends' shrines
     const chestG = new THREE.BoxGeometry(0.8, 0.6, 0.6), lidG = new THREE.BoxGeometry(0.84, 0.18, 0.64), wood = new THREE.MeshLambertMaterial({ color: 0x9a5a2a }), gold = new THREE.MeshLambertMaterial({ color: 0xffcc40, emissive: 0x402800 });
     this.chests = W.chests.map((c) => { const o = new THREE.Group(), b = new THREE.Mesh(chestG, wood), l = new THREE.Mesh(lidG, gold); b.position.y = 0.3; l.position.y = 0.66; o.add(b, l); o.position.set(...c.pos); o.visible = false; this.g.add(o); return { id: c.id, pos: V(...c.pos), o, climb: !!c.pk, hard: !!(PARKOUR.find((p) => p.id === c.id) || {}).boots }; });
@@ -51,6 +63,11 @@ export class Field {
     this.P = { x: this.start.x, y: this.start.y, z: this.start.z, vy: 0, ground: true, yaw: 0, safe: [this.start.x, this.start.y, this.start.z] };
     this.cam = { yaw: Math.PI, pitch: 0.55, dist: 13 };
     setupInput(this.st.R.domElement);
+    // diving: C on a keyboard, ⤓ on a touch screen
+    this.diving = false;
+    addEventListener('keydown', (e) => { if (e.code === 'KeyC' || e.code === 'KeyF') this.diving = true; }); addEventListener('keyup', (e) => { if (e.code === 'KeyC' || e.code === 'KeyF') this.diving = false; }); addEventListener('blur', () => (this.diving = false));
+    const db = document.getElementById('tDive');
+    if (db) { const on = (v) => (e) => { e.preventDefault(); this.diving = v; }; db.addEventListener('pointerdown', on(true)); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) db.addEventListener(ev, on(false)); }
     // on a touch screen » switches running (and the high jump) on and off: one thumb cannot hold it and press jump too
     const rb = document.getElementById('tRunB'); this.runOn = false;
     if (rb) { rb.removeAttribute('data-k'); rb.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.runOn = !this.runOn; rb.classList.toggle('on', this.runOn); }); }
@@ -73,7 +90,9 @@ export class Field {
       if (performance.now() - t0 > budget) break;
     }
     if (++this.sweep % 40 === 0) for (const [k, m] of this.chunks) { const [cx, cz] = m.userData.c; if (Math.hypot(cx - pcx, cz - pcz) > CR + 2) { this.g.remove(m); m.geometry.dispose(); this.chunks.delete(k); } }
-    this.st.scene.fog = new THREE.Fog(this.st.scene.background, view * 0.55, view * 0.95);
+    // under water: a deep blue all round, the far side lost in it
+    const wet = this.under();
+    if (wet !== this.camWet || !this.st.scene.fog) { this.camWet = wet; this.st.scene.background = new THREE.Color(wet ? 0x1a4a8a : 0x9adcff); this.st.scene.fog = wet ? new THREE.Fog(0x1a4a8a, 2, 22) : new THREE.Fog(0x9adcff, view * 0.55, view * 0.95); }
   }
   // ---------------------------------------------------------------- the team
   setTeam(ids) {
@@ -92,6 +111,7 @@ export class Field {
     return false;
   }
   inWater() { return get(Math.floor(this.P.x), Math.floor(this.P.y + 0.3), Math.floor(this.P.z)) === B.water; }
+  under() { return this.P.y < SEA - 0.6 && this.inWater(); }
   move(dt) {
     const P = this.P, swim = this.inWater(), run = input.held('run') || this.runOn, sp = (swim ? 3.8 : run ? 8.5 : 5.8) * dt, mx = input.move.x, mz = input.move.z, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw);
     const dx = (-mz * sin - mx * cos) * sp, dz = (-mz * cos + mx * sin) * sp, moving = Math.hypot(dx, dz) > 1e-4;
@@ -110,8 +130,11 @@ export class Field {
         if (top - P.y <= 3.6 && top > P.y && !this.blocked(tx, top, tz) && !fluid(get(Math.floor(tx), top - 1, Math.floor(tz)))) { P.x = tx; P.z = tz; P.y = top; P.vy = 0; P.ground = true; break; }
       }
     }
-    if (swim) {   // afloat: no falling, a gentle bob at the surface; a jump climbs out
-      P.vy = 0; const surf = SEA + 0.15; if (P.y < surf) P.y = Math.min(surf, P.y + dt * 3); if (input.pressed('jump')) { P.vy = 11; P.ground = false; }
+    if (swim) {   // afloat: a gentle bob at the surface; hold dive to go down (to the drowned city), let go to float up; a jump climbs out
+      P.vy = 0; const surf = SEA + 0.15;
+      if (this.diving) { const ny = P.y - 3.2 * dt; if (!this.blocked(P.x, ny, P.z)) P.y = ny; }
+      else if (P.y < surf) { const ny = Math.min(surf, P.y + dt * (P.y < surf - 1 ? 2.6 : 3)); if (!this.blocked(P.x, ny, P.z)) P.y = ny; }
+      if (input.pressed('jump') && P.y > surf - 0.6) { P.vy = 11; P.ground = false; }
     }
     P.coyote = P.ground || footed ? 0.18 : (P.coyote || 0) - dt; P.jumpBuf = input.pressed('jump') ? 0.25 : (P.jumpBuf || 0) - dt;
     // a jump: two blocks; with run held, a high jump of three
@@ -141,12 +164,15 @@ export class Field {
   }
   // ---------------------------------------------------------------- wild monsters: kept around the team, the land's own kind
   spawnNear(luck) {
-    const P = this.P;
+    const P = this.P, deepDown = P.y < ground(P.x, P.z) - 4, sea = this.under();
     for (let tries = 0; tries < 12; tries++) {
-      const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 34, x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
+      const a = Math.random() * Math.PI * 2, r = (deepDown || sea ? 8 : 18) + Math.random() * (deepDown || sea ? 18 : 34), x = P.x + Math.cos(a) * r, z = P.z + Math.sin(a) * r;
       if (x < 2 || z < 2 || x > WX - 3 || z > WZ - 3) continue;
-      const tier = tierAt(x, z); if (!tier) continue;
-      const y = ground(x, z), under = get(Math.floor(x), y - 1, Math.floor(z)); if (fluid(under) || y <= SEA) continue;
+      let y;
+      if (deepDown) { y = standAt(x, P.y + 2, z, 8); if (y < 0) continue; }   // (in a cave: a floor near the team's own depth)
+      else if (sea) { y = -1; for (let yy = Math.floor(P.y) + 3; yy > 1; yy--) if (solid(get(Math.floor(x), yy - 1, Math.floor(z))) && get(Math.floor(x), yy, Math.floor(z)) === B.water) { y = yy; break; } if (y < 0) continue; }   // (the sea floor)
+      else { y = ground(x, z); if (fluid(get(Math.floor(x), y - 1, Math.floor(z))) || y <= SEA) continue; }
+      const tier = TIER[regionAt3(x, y, z)]; if (!tier) continue;
       // rarer things live higher up
       const Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), rare = Math.random() < 0.03 * (1 + luck) * (y > 26 ? 3 : y > 18 ? 1.8 : 1);
       let lineup, id, stage = 9;
@@ -157,7 +183,7 @@ export class Field {
         const fromHome = this.start ? Math.hypot(x - this.start.x, z - this.start.z) : 99;
         stage = tier === 'meadow' ? Math.max(1, Math.min(9, Math.floor(fromHome / 22))) : 1 + Math.floor(Math.random() * 9); lineup = foes(tier, stage); id = lineup[0].id; }
       const o = this.sprite(id, rare ? 1.3 : undefined); o.position.set(x, y, z); this.g.add(o);
-      const w = { tier, stage, lineup, id, o, home: V(x, y, z), pos: V(x, y, z), ph: Math.random() * 6, wait: Math.random() * 3, aim: null, rare };
+      const w = { tier, stage, lineup, id, o, home: V(x, y, z), pos: V(x, y, z), ph: Math.random() * 6, wait: Math.random() * 3, aim: null, rare, low: deepDown || sea };
       if (rare) { const glow = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0xffe27a, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending })); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05; o.add(glow); w.glow = glow; }
       this.wild.push(w); return w;
     }
@@ -167,8 +193,9 @@ export class Field {
   update(dt, cb) {
     if (this.paused || !this.ready) { endInput(); return; }
     pollInput(dt); this.move(dt); this.camera(dt); endInput(); this.updateChunks();
+    document.body.classList.toggle('wet', this.inWater()); document.body.classList.toggle('underwater', this.under());
     const P = this.P, t = this.st.t, me = this.pos;
-    const reg = regionAt(P.x, P.z); if (reg !== this.reg) { this.reg = reg; cb.region(reg); }
+    const reg = regionAt3(P.x, P.y, P.z); if (reg !== this.reg) { this.reg = reg; cb.region(reg); }
     // wild ones: some more when there are few, the far ones go
     if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.6; if (this.wild.length < 16) this.spawnNear(cb.luck()); }
     if (this.cool > 0) this.cool -= dt;
@@ -180,7 +207,8 @@ export class Field {
       if (near && w.rare) { w.aim = w.pos.clone().add(w.pos.clone().sub(me).setY(0).normalize().multiplyScalar(3)); }
       else if (near) w.aim = me.clone(); else if (w.wait <= 0) { w.aim = w.home.clone().add(V((Math.random() - 0.5) * 8, 0, (Math.random() - 0.5) * 8)); w.wait = 2 + Math.random() * 3; }
       if (w.aim) { const v = w.aim.clone().sub(w.pos).setY(0), L = v.length(); if (L > 0.1) { v.multiplyScalar(Math.min(L, (w.rare ? 3.2 : near ? 2.4 : 1.2) * dt) / L); const nx = w.pos.x + v.x, nz = w.pos.z + v.z, ny = ground(nx, nz);
-        if (Math.abs(ny - w.pos.y) <= 1.2 && tierAt(nx, nz) && !fluid(get(Math.floor(nx), ny - 1, Math.floor(nz)))) { w.pos.set(nx, ny, nz); } else w.aim = null; } }
+        if (w.low) { const sy = standAt(nx, w.pos.y + 1, nz, 3); if (sy > 0 && Math.abs(sy - w.pos.y) <= 1.2) w.pos.set(nx, sy, nz); else w.aim = null; }
+        else if (Math.abs(ny - w.pos.y) <= 1.2 && tierAt(nx, nz) && !fluid(get(Math.floor(nx), ny - 1, Math.floor(nz)))) { w.pos.set(nx, ny, nz); } else w.aim = null; } }
       w.o.position.set(w.pos.x, w.pos.y + Math.abs(Math.sin(t * 6 + w.ph)) * 0.12, w.pos.z); if (w.glow) w.glow.rotation.z += dt * 2;
       if (this.cool <= 0 && d < 1.3) { this.cool = 2; cb.meet(w); return; }
     }

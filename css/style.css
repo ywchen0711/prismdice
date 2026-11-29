@@ -4,7 +4,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #1a1030; color: var(--ink); font-family: Cubic11, 'Microsoft JhengHei', sans-serif; -webkit-user-select: none; user-select: none; touch-action: manipulation; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; z-index: 3; }
 #ui > * { pointer-events: auto; }
 #fly { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
 button { font-family: inherit; color: inherit; cursor: pointer; }
@@ -105,3 +105,11 @@ body.touching.exploring #touch { display: block; }
 .lootrow .li { font-size: 38px; } .lootrow .li.die { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; font-size: 26px; box-shadow: inset -5px -5px 0 rgba(0, 0, 0, 0.18); }
 .lootrow .small { width: 100%; }
 .lootmon img { width: 60%; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 0 14px var(--gold)); animation: float 2.4s ease-in-out infinite; } .lootmon .big { font-size: 24px; color: #fff; }
+#tDive { right: calc(24px + env(safe-area-inset-right)); bottom: calc(196px + env(safe-area-inset-bottom)); display: none; }
+body.wet #tDive { display: grid; }
+#nav button { min-width: 54px; padding: 5px 8px; font-size: 13px; } #nav button .i { font-size: 20px; }
+.help table { border-collapse: collapse; font-size: 14px; } .help td, .help th { padding: 3px 10px 3px 0; text-align: left; } .help ul { margin: 0; padding-left: 20px; } .help li { margin: 3px 0; }
+@media (max-width: 560px) { #nav { gap: 0; padding: 4px; } #nav button { min-width: 40px; padding: 4px 4px; font-size: 11px; } #nav button .i { font-size: 18px; } }
+/* under the sea: the picture washed blue, lighter toward the top where the surface is */
+#uw { position: fixed; inset: 0; pointer-events: none; display: none; z-index: 1; background: linear-gradient(rgba(90, 170, 255, 0.28), rgba(20, 60, 150, 0.5)); }
+body.underwater.exploring #uw { display: block; }
