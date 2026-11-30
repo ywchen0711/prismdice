@@ -5,10 +5,10 @@
 // now and then a rare one shines (beat it and it joins you). Chests hide in hard places; home stones, once touched,
 // let you come back; and on the eight hardest-to-reach spots of the land wait the eight legendary beasts.
 import * as THREE from 'three';
-import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC } from './pw/world.js?v=28';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC } from './pw/world.js?v=29';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=28';
-import { foes, bondFoes } from './game.js?v=28';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=29';
+import { foes, bondFoes } from './game.js?v=29';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)

@@ -4,15 +4,16 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=28';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=28';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=28';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=28';
-import { REGIONS } from './pw/world.js?v=28';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=29';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=29';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=29';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=29';
+import { REGIONS } from './pw/world.js?v=29';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=28';
-import { fight, REACT, MARK_ICON } from './battle.js?v=28';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=28';
+import { Stage, Die } from './stage.js?v=29';
+import { fight, REACT, MARK_ICON } from './battle.js?v=29';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=29';
+import { openRace } from './race.js?v=29';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -503,7 +504,10 @@ function shopTab(w) {
 }
 
 // ---------------------------------------------------------------- the tamer's monsters
+// the race: one of your monsters against the computer's (race.js); the land waits meanwhile
+function startRace() { world.paused = true; openRace((won, again) => { render(); if (again) startRace(); else world.paused = tab !== 'world'; }); }
 function teamTab(w) {
+  const rb = h('button', 'btn', L('🏃 跑步練習', '🏃 Race Practice')); rb.style.cssText = 'float:right;margin-left:8px'; rb.onclick = () => { sfx('ok'); startRace(); }; w.append(rb);
   w.append(h('h2', '', L('我的怪物', 'My Monsters')), h('div', 'small', L('點怪物看詳情；可設為出戰（最多六隻）、花金幣訓練升級，或賣掉。金色特性放在隊伍裡就有效。', 'Tap one for details: put it in the team (up to six), train it with coins, or sell it. Gold traits work while in the team.')));
   w.append(synPanel(S.team.map(byUid).filter(Boolean).map((m) => m.id)));
   const tb = ['luck', 'money', 'study', 'treasure'].map((k) => [k, Math.round(teamBonus(k) * 100)]).filter(([, v]) => v);
