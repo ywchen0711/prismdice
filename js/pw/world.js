@@ -81,6 +81,7 @@ const EAST_REGIONS = {
   clocktower:{ name: ['機關塔', 'The Clockwork Tower'], c: [1215, 405], r: 12, music: 'tension', bg: 'clock', cave: true },
   abyss:    { name: ['稜晶深淵', 'The Prism Abyss'], c: [sc(218), sc(40)], r: 40, music: 'abyss', bg: 'abyss', cave: true },
   noonhall: { name: ['正午宮殿', 'The Noon Halls'], c: [sc(218), sc(132) - 40], r: 24, music: 'noon', bg: 'noon', cave: true },
+  skycity:  { name: ['天空之城', 'The Sky Citadel'], c: [1000, 500], r: 24, music: 'sky', bg: 'sky', cave: true },
 };
 for (const [k, r] of Object.entries(EAST_REGIONS)) { r.c0 = r.c; r.east = true; REGIONS[k] = r; }
 // a village is built from its old plan, moved to where its centre is now
@@ -618,6 +619,9 @@ export const DEEP = { c: [1150, 140], r: 52, ceil: 36 };
 export const DELVE = { c: [1150, 116], r: 11 };
 const NEST = [1122, 110];
 export const NOON = { x: sc(218), z: sc(132) - 40, r: 24 };
+// the Sky Citadel: a city on a floating disc high over the open sea between the old land and the cloud isles, reached
+// only by the long stair that winds round a white tower on the islet below it
+export const SKYC = { x: 1000, z: 500, r: 22, y: 52, tx: 1000, tz: 532, foot: 10 };
 // the sky islands: [x, z, top, radius]
 export const SKY = [[1030, 378, 38, 8], [1052, 358, 40, 9], [1074, 336, 42, 9], [1050, 316, 44, 15], [1088, 296, 46, 11], [1022, 300, 42, 8], [1052, 296, 54, 5], [1096, 360, 40, 7]];
 // world gates: blocks that stand until something lets them go (see applyWorldFlags)
@@ -628,6 +632,7 @@ const ISLES = [
   [1001, 700, 10, 9], [1085, 606, 9, 10], [1100, 700, 12, 10], [995, 598, 8, 9], [1060, 736, 9, 9], [1120, 652, 8, 11],
   [1200, 420, 52, 12],
   [1030, 394, 10, 10],
+  [1000, 534, 13, 10],
   [1232, 830, 6, 10], [1154, 785, 6, 10], [1154, 875, 6, 10],
 ];
 function eastHeight(x, z) {
@@ -677,6 +682,7 @@ function spotAt(x0, y, z0, maxR = 20) {
 export function regionAt3(x, y, z) {
   if (x >= OLD_W) {
     if (x >= TOWER.x0 && x <= TOWER.x1 + 1 && z >= TOWER.z0 && z <= TOWER.z1 + 1 && y >= TOWER.base - 0.5) return 'clocktower';
+    if (y >= SKYC.y - 4 && Math.hypot(x - SKYC.x, z - SKYC.z) < SKYC.r + 3) return 'skycity';
     const dd = Math.hypot(x - DEEP.c[0], z - DEEP.c[1]);
     if (dd < DEEP.r + 3 && y < DEEP.ceil) return Math.hypot(x - DELVE.c[0], z - DELVE.c[1]) < DELVE.r + 2 ? 'delvers' : 'deep';
   } else {
@@ -688,7 +694,87 @@ export function regionAt3(x, y, z) {
 const npcm = (id, model, pos, talk, extra = {}) => W.ents.push({ type: 'npc', id, model, pos: [pos[0] + OX, pos[1], pos[2] + OZ], face: 0, talk, ...extra });
 const pushGate = (id, open, blocks) => { GATES.push({ id, open, blocks, isOpen: false }); for (const [x, y, z, b] of blocks) set(x, y, z, b); };
 
-function buildEast() { buildTidehaven(); buildCogwick(); buildSky(); buildVael(); buildTower(); buildDeep(); buildReef(); }
+function buildEast() { buildTidehaven(); buildCogwick(); buildSky(); buildVael(); buildTower(); buildDeep(); buildReef(); buildSkyCity(); }
+// the Sky Citadel. The stair: two steps along for every one up, two blocks wide, round a 7 x 7 tower of sky-stone,
+// with a low wall on the outside, about two and a half turns from the islet (y 10) to the city (y 52); then a
+// bridge north onto the disc. The disc: sky-stone, thick in the middle and thin at the rim, streets in a cross,
+// a fountain, gardens, houses, four crystal spires and a palace at the north end with the summit chest
+function buildSkyCity() {
+  const { x: cx, z: cz, r, y, tx, tz, foot } = SKYC;
+  // the tower
+  for (let dx = -3; dx <= 3; dx++) for (let dz = -3; dz <= 3; dz++) for (let yy = 1; yy < y; yy++) {
+    const band = (yy - foot) % 8 === 0, win = Math.abs(dx) + Math.abs(dz) === 3 && (Math.abs(dx) === 3 || Math.abs(dz) === 3) && (yy - foot) % 8 === 4;
+    set(tx + dx, yy, tz + dz, win ? B.crystal : band ? B.gold : B.skystone);
+  }
+  // the ring the stair walks, clockwise from the south side: the cells at distance 4 from the tower's middle
+  const ring = [];
+  for (let i = -4; i < 4; i++) ring.push([i, 4]);
+  for (let i = 4; i > -4; i--) ring.push([4, i]);
+  for (let i = 4; i > -4; i--) ring.push([i, -4]);
+  for (let i = -4; i < 4; i++) ring.push([-4, i]);
+  const out = ([dx, dz]) => [Math.abs(dx) === 4 ? Math.sign(dx) : 0, Math.abs(dz) === 4 ? Math.sign(dz) : 0];
+  let i = 0, top = foot;
+  const step = (k, h) => {
+    const c = ring[k % ring.length], [ox, oz] = out(c);
+    // at a corner the outer lane also fills the two cells beside the diagonal one
+    const lane = [[0, 0], [ox, oz], ...(ox && oz ? [[ox, 0], [0, oz]] : [])];
+    for (const [lx, lz] of lane) {
+      const x = tx + c[0] + lx, z = tz + c[1] + lz;
+      set(x, h - 1, z, (k & 7) === 0 ? B.gold : B.sandstone); set(x, h - 2, z, B.skystone);
+      for (let yy = h; yy <= h + 3; yy++) set(x, yy, z, B.air);
+    }
+    // the low wall on the outside (corners included)
+    const wall = (ax, az) => { set(tx + c[0] + ox * ax, h, tz + c[1] + oz * az, B.skystone); set(tx + c[0] + ox * ax, h - 1, tz + c[1] + oz * az, B.skystone); };
+    wall(2, 2);
+    if (ox && oz) { wall(2, 1); wall(1, 2); }
+  };
+  // a little square at the foot, on the south of the islet, where the stair starts
+  fill(tx - 6, foot - 1, tz + 4, tx + 6, foot - 1, tz + 7, B.sandstone);
+  // up until the top, then on at the top as far as the north side, where the bridge leaves
+  for (; ; i++) { top = Math.min(y, foot + (i >> 1)); step(i, top); if (top === y && ring[i % ring.length][0] === 0 && ring[i % ring.length][1] === -4) break; }
+  for (let z = tz - 5; z >= cz + r - 3; z--) for (let dx = -1; dx <= 1; dx++) {
+    set(tx + dx, y - 1, z, dx ? B.sandstone : B.gold); set(tx + dx, y - 2, z, B.skystone);
+    for (let yy = y; yy <= y + 3; yy++) set(tx + dx, yy, z, B.air);
+    set(tx - 2, y, z, B.skystone); set(tx + 2, y, z, B.skystone);
+  }
+  // the disc
+  for (let dx = -r; dx <= r; dx++) for (let dz = -r; dz <= r; dz++) {
+    const d = Math.hypot(dx, dz), rr = r + (fbm((cx + dx) / 7, (cz + dz) / 7, 150) - 0.5) * 2; if (d > rr) continue;
+    const x = cx + dx, z = cz + dz, under = 2 + Math.round((1 - d / rr) * 10 + rand(x, z, 151) * 2);
+    for (let yy = y - 1 - under; yy < y - 1; yy++) set(x, yy, z, yy < y - 1 - under + 2 && rand(x, z, yy) < 0.4 ? B.crystal : B.skystone);
+    const street = Math.abs(dx) <= 1 || Math.abs(dz) <= 1;
+    set(x, y - 1, z, street ? (Math.abs(dx) + Math.abs(dz) <= 3 ? B.gold : B.sandstone) : d < 6 ? B.sandstone : B.grass);
+    for (let yy = y; yy < WY; yy++) set(x, yy, z, B.air);
+    // the rim: a low wall, open where the bridge comes in
+    if (d > rr - 1.2 && !(Math.abs(dx) <= 1 && dz > 0)) set(x, y, z, B.skystone);
+  }
+  // the fountain in the middle
+  for (let dx = -2; dx <= 2; dx++) for (let dz = -2; dz <= 2; dz++) {
+    const e = Math.abs(dx) === 2 || Math.abs(dz) === 2;
+    set(cx + dx, y - 1, cz + dz, e ? B.gold : B.water);
+    if (e && (dx + dz) % 2 === 0) set(cx + dx, y, cz + dz, B.skystone);
+  }
+  for (let yy = y; yy <= y + 3; yy++) set(cx, yy, cz, yy === y + 3 ? B.crystal : B.skystone);
+  // houses in the four quarters, gardens and trees between
+  for (const [hx, hz, w, d] of [[-14, 4, 5, 5], [-8, 9, 5, 4], [6, 4, 5, 5], [10, -10, 4, 5], [-15, -9, 5, 5], [5, 10, 5, 4]]) house(cx + hx, y, cz + hz, w, d, B.skystone, B.gold);
+  for (const [px, pz] of [[-6, -5], [5, -4], [-5, 15], [15, 4], [-17, 1], [14, -3]]) tree(cx + px, y, cz + pz, 'birch');
+  for (const [hx, hz] of [[-11, -3], [11, 15], [-10, -14], [16, -8]]) for (let k = 0; k < 3; k++) set(cx + hx + k, y, cz + hz, B.hedge);
+  // the four crystal spires
+  for (const [sx, sz] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) {
+    const ax = cx + sx, az = cz + sz;
+    for (let yy = y; yy < y + 9; yy++) { set(ax, yy, az, yy > y + 5 ? B.crystal : B.skystone); if (yy < y + 3) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) set(ax + a, yy, az + b, B.skystone); }
+  }
+  // the palace: walls of sky-stone banded with gold, a crystal roof, a gold dais for the summit chest
+  const p0x = cx - 6, p1x = cx + 6, p0z = cz - 19, p1z = cz - 9, ph = y + 6;
+  for (let x = p0x; x <= p1x; x++) for (let z = p0z; z <= p1z; z++) {
+    set(x, y - 1, z, (x + z) % 2 ? B.sandstone : B.skystone);
+    for (let yy = y - 2; yy > y - 6; yy--) set(x, yy, z, B.skystone);
+    for (let yy = y; yy <= ph; yy++) { const wall = x === p0x || x === p1x || z === p0z || z === p1z; set(x, yy, z, yy === ph ? B.crystal : wall ? (yy === y + 3 ? B.gold : B.skystone) : B.air); }
+  }
+  for (let x = cx - 1; x <= cx + 1; x++) for (let yy = y; yy <= y + 2; yy++) set(x, yy, p1z, B.air);
+  fill(cx - 2, y, p0z + 1, cx + 2, y, p0z + 2, B.gold);
+  for (const sx of [p0x, p1x]) for (const sz of [p0z, p1z]) for (let yy = ph; yy <= ph + 3 && yy < WY; yy++) set(sx, yy, sz, yy === ph + 3 ? B.crystal : B.gold);
+}
 // a harbour village on the biggest coral isle: inn, shop, forge, kitchen and a long pier west toward Saltmere
 function buildTidehaven() {
   const y = 9, [cx, cz] = REGIONS.tidehaven.c;
@@ -977,6 +1063,11 @@ function placeEast() {
   const H = [['h_tide', 1036, 636], ['h_cog', 1178, 440], ['h_gale', 1026, 398], ['h_sky', 1046, 318, 44], ['h_vael', VAEL.c[0] + 3, VAEL.c[1] - VAEL.r - 2], ['h_tower', TOWER.x + 3, TOWER.z1 + 4],
     ['h_deepm', DEEP.c[0] + 6, DEEP.c[1] + 70], ['h_delve', DELVE.c[0] + 4, DELVE.c[1] + 5, 11], ['h_abyss', SPIRE.x + 4, SPIRE.z + 34, 16], ['h_noon', NOON.x + 3, NOON.z + 21, 4]];
   for (const [id, x, z, y] of H) W.homes.push({ id, pos: y === undefined ? spot(x, z) : spotAt(x, y, z) });
+  // the Sky Citadel: a home stone at the foot of the stair and one by the fountain; chests about the city, one on the
+  // stair halfway up, and the summit chest on the palace dais (a climb's crown: its beam is seen from far off)
+  W.homes.push({ id: 'h_skyfoot', pos: spotAt(SKYC.tx + 4, SKYC.foot, SKYC.tz + 6) }, { id: 'h_skycity', pos: spotAt(SKYC.x + 3, SKYC.y, SKYC.z + 4) });
+  for (const [x, z] of [[-17, 6], [16, 8], [-2, 19], [17, -6], [-16, -5]]) W.chests.push({ id: `sc${x}_${z}`, item: 'coin', n: 1, pos: spotAt(SKYC.x + x, SKYC.y, SKYC.z + z) });
+  W.chests.push({ id: 'sc_summit', item: 'coin', n: 1, pk: true, pos: [SKYC.x + 0.5, SKYC.y + 1, SKYC.z - 17.5] });
   // docks where the ship can be called
   dockAt('d_salt', ...tw('saltmere')(414, 336)); dockAt('d_tide', 1000, 640); dockAt('d_cog', 1150, 452); dockAt('d_gale', 1030, 404); dockAt('d_deep', DEEP.c[0], DEEP.c[1] + 72); dockAt('d_vael', VAEL.c[0], VAEL.c[1] - VAEL.r - 3); dockAt('d_kraken', 1100, 688);
   // ore veins: on the old land and in the deep places

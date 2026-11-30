@@ -5,15 +5,15 @@
 // now and then a rare one shines (beat it and it joins you). Chests hide in hard places; home stones, once touched,
 // let you come back; and on the eight hardest-to-reach spots of the land wait the eight legendary beasts.
 import * as THREE from 'three';
-import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY } from './pw/world.js';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC } from './pw/world.js?v=27';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=26';
-import { foes, bondFoes } from './game.js?v=26';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=27';
+import { foes, bondFoes } from './game.js?v=27';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
 export const TIER = { meadow: 'meadow', lake: 'meadow', forest: 'forest', mistfen: 'forest', sporewood: 'forest', coast: 'coast', coral: 'coast', eastsea: 'coast', mesa: 'volcano', ember: 'volcano',
-  mountain: 'frost', rimefield: 'frost', ruins: 'mine', deepholm: 'mine', deep: 'mine', clock: 'temple', clocktower: 'temple', cloud: 'temple', spire: 'temple', vael: 'abyss', abyss: 'abyss', noonhall: 'abyss' };
+  mountain: 'frost', rimefield: 'frost', ruins: 'mine', deepholm: 'mine', deep: 'mine', clock: 'temple', clocktower: 'temple', cloud: 'temple', spire: 'temple', vael: 'abyss', abyss: 'abyss', noonhall: 'abyss', skycity: 'abyss' };
 export const tierAt = (x, z) => TIER[regionAt(x, z)] || null;
 // the eight legendary beasts and where they wait (the old crystals' places, each hard to reach)
 const LEGENDS = ['jianmu', 'leviathan', 'goldcrow', 'leize', 'yellowdragon', 'torchdragon', 'glacierking', 'abyssdragon'];
@@ -29,6 +29,7 @@ export const PLACES = [
   { id: 'vael', kind: 'sea', icon: '🐚', at: VAEL.c, how: ['珊瑚群島南邊的海裡，潛水下去', 'in the sea south of the Coral Isles: dive down'] },
   { id: 'cloud', kind: 'sky', icon: '☁️', at: [SKY[0][0], SKY[0][1]], how: ['東方之海的上升氣流，把你吹上雲端', "an updraught in the Eastern Sea blows you up to the clouds"] },
   { id: 'clocktower', kind: 'sky', icon: '⚙️', at: [TOWER.x, TOWER.z], how: ['機關島上的高塔，一層層往上爬', 'the tower on Clockwork Isle: climb floor by floor'] },
+  { id: 'skycity', kind: 'sky', icon: '🏰', at: [SKYC.x, SKYC.z], how: ['舊大陸東岸外海上的小島，爬上繞著白塔的長長階梯', "an islet in the sea off the old land's east coast: climb the long stair round the white tower"] },
 ];
 // the body that bumps into things: about as tall as the picture of the leader
 const PW = 0.3, PH = 1.1;
@@ -51,13 +52,13 @@ export class Field {
     water.material.side = THREE.DoubleSide; water.rotation.x = -Math.PI / 2; water.position.y = SEA + 0.82; this.g.add(water);
     // chests, home stones, the legends' shrines
     const chestG = new THREE.BoxGeometry(0.8, 0.6, 0.6), lidG = new THREE.BoxGeometry(0.84, 0.18, 0.64), wood = new THREE.MeshLambertMaterial({ color: 0x9a5a2a }), gold = new THREE.MeshLambertMaterial({ color: 0xffcc40, emissive: 0x402800 });
-    this.chests = W.chests.map((c) => { const o = new THREE.Group(), b = new THREE.Mesh(chestG, wood), l = new THREE.Mesh(lidG, gold); b.position.y = 0.3; l.position.y = 0.66; o.add(b, l); o.position.set(...c.pos); o.visible = false; this.g.add(o); return { id: c.id, pos: V(...c.pos), o, climb: !!c.pk, hard: !!(PARKOUR.find((p) => p.id === c.id) || {}).boots }; });
+    this.chests = W.chests.map((c) => { const o = new THREE.Group(), b = new THREE.Mesh(chestG, wood), l = new THREE.Mesh(lidG, gold); b.position.y = 0.3; l.position.y = 0.66; o.add(b, l); o.position.set(...c.pos); o.visible = false; this.g.add(o); return { id: c.id, pos: V(...c.pos), o, climb: !!c.pk, tier: TIER[regionAt3(c.pos[0], c.pos[1], c.pos[2])], hard: !!(PARKOUR.find((p) => p.id === c.id) || {}).boots }; });
     // a climb's crown: a pillar of light over its chest, seen from far off (gone once the chest is opened)
     const beamM = new THREE.MeshBasicMaterial({ color: 0xffe9a0, transparent: true, opacity: 0.35, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
     for (const c of this.chests) if (c.climb) { const bm = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 40, 10, 1, true), beamM); bm.position.copy(c.pos).add(V(0, 20, 0)); this.g.add(bm); c.beam = bm; }
     this.vents = W.vents.map((v) => ({ pos: V(...v.pos), top: v.top }));
     const stone = new THREE.MeshLambertMaterial({ color: 0xd8e8ff, emissive: 0x204060 });
-    this.homes = W.homes.map((h) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 6), stone); o.position.set(h.pos[0], h.pos[1] + 0.8, h.pos[2]); this.g.add(o); return { id: h.id, pos: V(...h.pos), o, name: REGIONS[regionAt(h.pos[0], h.pos[2])] ? REGIONS[regionAt(h.pos[0], h.pos[2])].name : ['', ''] }; });
+    this.homes = W.homes.map((h) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 6), stone); o.position.set(h.pos[0], h.pos[1] + 0.8, h.pos[2]); this.g.add(o); const rg = REGIONS[regionAt3(h.pos[0], h.pos[1], h.pos[2])]; return { id: h.id, pos: V(...h.pos), o, name: rg ? rg.name : ['', ''] }; });
     this.legends = W.crystals.slice(0, 8).map((c, i) => ({ id: LEGENDS[i], pos: V(...c.pos), legend: true, tier: tierAt(c.pos[0], c.pos[2]) || 'temple' }));
     for (const L of this.legends) { L.o = this.sprite(L.id, 1.9); L.o.position.copy(L.pos); this.g.add(L.o); const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 32), new THREE.MeshBasicMaterial({ color: 0xff7ac8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(L.pos).add(V(0, 0.05, 0)); this.g.add(ring); L.ring = ring; }
     // two (or more) home stones in one region: each named with the side of the region it is on
@@ -158,7 +159,7 @@ export class Field {
   inWater() { return get(Math.floor(this.P.x), Math.floor(this.P.y + 0.3), Math.floor(this.P.z)) === B.water; }
   under() { return this.P.y < SEA - 0.6 && this.inWater(); }
   move(dt) {
-    const P = this.P, swim = this.inWater(), run = input.held('run') || this.runOn, sp = (swim ? 3.8 : run ? 8.5 : 5.8) * dt, mx = input.move.x, mz = input.move.z, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw);
+    const P = this.P, swim = this.inWater(), run = input.held('run') || this.runOn, sp = (swim ? (run ? 9 : 7) : run ? 8.5 : 5.8) * dt, mx = input.move.x, mz = input.move.z, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw);
     const dx = (-mz * sin - mx * cos) * sp, dz = (-mz * cos + mx * sin) * sp, moving = Math.hypot(dx, dz) > 1e-4;
     if (moving) P.yaw = Math.atan2(dx, dz);
     // standing on something: what the jump goes by

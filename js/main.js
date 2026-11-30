@@ -4,15 +4,15 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=26';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=26';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=26';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=26';
-import { REGIONS } from './pw/world.js';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=27';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=27';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=27';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=27';
+import { REGIONS } from './pw/world.js?v=27';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=26';
-import { fight, REACT, MARK_ICON } from './battle.js?v=26';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=26';
+import { Stage, Die } from './stage.js?v=27';
+import { fight, REACT, MARK_ICON } from './battle.js?v=27';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=27';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -197,7 +197,7 @@ function loot(items, title) {
 // a chest: coins (more with treasure and luck), sometimes a free die, sometimes a monster
 function openChest(c) {
   S.opened = S.opened || {}; if (S.opened[c.id]) return; S.opened[c.id] = 1;
-  const tier = tierAt(c.pos.x, c.pos.z) || 'meadow', Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), k = Math.random(); sfx('chest');
+  const tier = c.tier || tierAt(c.pos.x, c.pos.z) || 'meadow', Z = ZONES[tier], ti = ZONE_IDS.indexOf(tier), k = Math.random(); sfx('chest');
   // the crown of a climb: many coins, and a good die or a rare monster as well (the hardest climbs better still)
   if (c.climb) {
     const n = Math.round(Z.pay * 18 * (c.hard ? 2 : 1) * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; jingle('crystal');
