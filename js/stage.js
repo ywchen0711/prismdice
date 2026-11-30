@@ -2,7 +2,7 @@
 // ice, crystals, temple pillars, the abyss), the monsters standing on it as their paintings (bobbing as they breathe,
 // lunging to strike, flinching, fainting), bursts of each element, and the dice that tumble onto it.
 import * as THREE from 'three';
-import { ZONES, MON, ELEMENTS, art } from './data.js?v=27';
+import { ZONES, MON, ELEMENTS, art } from './data.js?v=28';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ease = (k) => k * k * (3 - 2 * k);

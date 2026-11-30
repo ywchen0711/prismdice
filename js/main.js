@@ -4,15 +4,15 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=27';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=27';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=27';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=27';
-import { REGIONS } from './pw/world.js?v=27';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=28';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=28';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=28';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=28';
+import { REGIONS } from './pw/world.js?v=28';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=27';
-import { fight, REACT, MARK_ICON } from './battle.js?v=27';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=27';
+import { Stage, Die } from './stage.js?v=28';
+import { fight, REACT, MARK_ICON } from './battle.js?v=28';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=28';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');

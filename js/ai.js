@@ -2,7 +2,7 @@
 // its art, when it falls back. Set beforehand for each of the tamer's monsters (presets or one by one); wild ones get
 // their own by element (and the strong ones choose well).
 import { bilingual } from './i18n.js';
-import { MON } from './data.js?v=27';
+import { MON } from './data.js?v=28';
 
 export const OPTS = bilingual({
   target: { name: ['目標', 'Target'], opts: { nearest: ['最近的', 'Nearest'], weakest: ['血最少的', 'Weakest'], advantage: ['我剋制的', 'One I beat'], strongest: ['最強的', 'Strongest'], ranged: ['後排先打', 'Back row first'], protect: ['打我隊友的', 'Whoever hits my friends'] } },

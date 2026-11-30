@@ -5,10 +5,10 @@
 // now and then a rare one shines (beat it and it joins you). Chests hide in hard places; home stones, once touched,
 // let you come back; and on the eight hardest-to-reach spots of the land wait the eight legendary beasts.
 import * as THREE from 'three';
-import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC } from './pw/world.js?v=27';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC } from './pw/world.js?v=28';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=27';
-import { foes, bondFoes } from './game.js?v=27';
+import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=28';
+import { foes, bondFoes } from './game.js?v=28';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
@@ -136,7 +136,18 @@ export class Field {
     if (!Array.isArray(a) || a.length < 3 || !a.every(Number.isFinite) || a[0] < 2 || a[2] < 2 || a[0] > WX - 3 || a[2] > WZ - 3) return null;
     const y = ground(a[0], a[2]); return V(a[0], Math.max(y, Math.min(WY - 2, a[1])) > y + 3 ? y : Math.max(y, a[1]), a[2]);
   }
-  place(p) { Object.assign(this.P, { x: p.x, y: p.y, z: p.z, vy: 0 }); this.P.safe = [p.x, p.y, p.z]; this.trail = this.trail.map(() => this.pos); this.cool = 1.5; for (const w of this.wild) this.g.remove(w.o); this.wild = []; }
+  // the nearest place to p where the body fits, standing on something that is not water or lava: rings outward, each
+  // column tried a little above and below p's height (a home stone by a wall, a saved place under a tree or a roof)
+  freeNear(p) {
+    const fits = (x, y, z) => !this.blocked(x, y, z) && solid(get(Math.floor(x), Math.floor(y) - 1, Math.floor(z))) && !fluid(get(Math.floor(x), Math.floor(y) - 1, Math.floor(z)));
+    const y0 = Math.floor(p.y);
+    for (let r = 0; r <= 8; r++) for (let a = 0, n = Math.max(1, r * 8); a < n; a++) {
+      const x = Math.floor(p.x + Math.cos(a / n * Math.PI * 2) * r) + 0.5, z = Math.floor(p.z + Math.sin(a / n * Math.PI * 2) * r) + 0.5;
+      for (const dy of [0, 1, -1, 2, -2, 3, -3, 4, 5, 6]) if (fits(x, y0 + dy, z)) return V(x, y0 + dy, z);
+    }
+    return null;
+  }
+  place(p) { p = this.freeNear(p) || p; Object.assign(this.P, { x: p.x, y: p.y, z: p.z, vy: 0 }); this.P.safe = [p.x, p.y, p.z]; this.trail = this.trail.map(() => this.pos); this.cool = 1.5; for (const w of this.wild) this.g.remove(w.o); this.wild = []; }
   // the destination set on the map: a beam of light standing over it, seen from far away (null clears it)
   setMark(x, z) {
     if (this.mark) { this.g.remove(this.mark.o); this.mark = null; }
@@ -159,6 +170,8 @@ export class Field {
   inWater() { return get(Math.floor(this.P.x), Math.floor(this.P.y + 0.3), Math.floor(this.P.z)) === B.water; }
   under() { return this.P.y < SEA - 0.6 && this.inWater(); }
   move(dt) {
+    // inside a block (somehow): out to the nearest free spot
+    if (this.blocked(this.P.x, this.P.y + 0.05, this.P.z)) { const f = this.freeNear(this.P); if (f) Object.assign(this.P, { x: f.x, y: f.y, z: f.z, vy: 0 }); }
     const P = this.P, swim = this.inWater(), run = input.held('run') || this.runOn, sp = (swim ? (run ? 9 : 7) : run ? 8.5 : 5.8) * dt, mx = input.move.x, mz = input.move.z, sin = Math.sin(this.cam.yaw), cos = Math.cos(this.cam.yaw);
     const dx = (-mz * sin - mx * cos) * sp, dz = (-mz * cos + mx * sin) * sp, moving = Math.hypot(dx, dz) > 1e-4;
     if (moving) P.yaw = Math.atan2(dx, dz);
