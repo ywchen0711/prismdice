@@ -1,7 +1,7 @@
 // The tamer's state and the rules that change it: coins, the monsters owned (each with its level, experience and
 // stars), the team of six, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
 // training, selling, the rewards of a fight. Saved in the browser.
-import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS } from './data.js?v=29';
+import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS, folk } from './data.js?v=30';
 
 const KEY = 'prismdice-save-v1';
 export const S = { earned: 0, visited: { meadow: 1 }, pos: null, coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
@@ -33,10 +33,11 @@ export const trainCost = (m) => Math.round(8 * m.lv * m.lv * ({ N: 1, R: 1.4, SR
 export const sellPrice = (m) => Math.round(RARITY[MON[m.id].ra].sell * (1 + m.lv * 0.06) * (1 + (m.star || 0) * 0.5));
 
 // a new monster for the tamer: a second copy raises the first one's stars instead (to its rarity's limit), and a copy
-// beyond that is turned into coins
+// beyond that is turned into coins (a new one comes at no more than its rarity's highest level, however strong it was
+// in the wild)
 export function gain(id, lv = 1) {
   S.seen[id] = 1; S.owned[id] = 1;
-  const ra = MON[id].ra, have = S.mons.find((m) => m.id === id);
+  const ra = MON[id].ra, have = S.mons.find((m) => m.id === id); lv = Math.min(lv, RARITY[ra].cap);
   if (have) {
     if ((have.star || 0) < RARITY[ra].stars) { have.star = (have.star || 0) + 1; return { kind: 'star', mon: have }; }
     const c = RARITY[ra].spare; S.coins += c; return { kind: 'coins', coins: c, mon: have };
@@ -95,32 +96,32 @@ export function toggleTeam(m) {
 // ---------------------------------------------------------------- fights
 // the foes of a land's stage: six or more monsters just like the tamer's (same numbers, same arts, same traits), their levels
 // set by the land; a pack keeps to one or two of the land's elements, so it has team bonuses of its own (the tenth
-// stage: its master, one rank rarer, in the middle)
+// stage: its master, one rank rarer, in the middle); only the land's own folk, with the land's stars
 export function foes(zone, stage) {
-  const Z = ZONES[zone], lv = Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * ((stage - 1) / (STAGES - 1))), out = [];
-  const main = pick(Z.els), second = pick(Z.els), pool = (ra, el) => MONSTERS.filter((m) => m.ra === ra && m.el === el);
-  const n = zone === 'meadow' ? (stage === 1 ? 1 : stage <= 3 ? 2 : stage <= 4 ? 3 : stage <= 5 ? 4 : stage <= 7 ? 5 : 6) : packSize();   // (the first fights gentler)
+  const Z = ZONES[zone], lv = Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * ((stage - 1) / (STAGES - 1))), out = [], kin = folk(zone);
+  const main = pick(Z.els), second = pick(Z.els), pool = (ra, el) => kin.filter((m) => m.ra === ra && m.el === el);
+  const n = zone === 'meadow' ? (stage === 1 ? 1 : stage <= 3 ? 2 : stage <= 4 ? 3 : stage <= 5 ? 4 : stage <= 7 ? 5 : 6) : Z.pack || packSize();   // (the first fights gentler)
   for (let i = 0; i < n; i++) {
     const boss = stage === STAGES && i === 2;
     let ra; if (boss) ra = Z.boss; else { let r = Math.random() * 100; ra = 'N'; for (let k = 0; k < 5; k++) { r -= Z.ra[k]; if (r < 0) { ra = RARITIES[k]; break; } } }
-    const el = Math.random() < 0.5 ? main : Math.random() < 0.6 ? second : pick(Z.els), p = pool(ra, el).length ? pool(ra, el) : MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), m = pick(p.length ? p : byRarity(ra));
-    out.push({ uid: -1 - i, id: m.id, lv: Math.max(1, lv + (boss ? 2 : Math.floor(Math.random() * 3) - 1)), star: 0, boss });
+    const el = Math.random() < 0.5 ? main : Math.random() < 0.6 ? second : pick(Z.els), p = pool(ra, el).length ? pool(ra, el) : kin.filter((m) => m.ra === ra && Z.els.includes(m.el)), m = pick(p.length ? p : byRarity(ra));
+    out.push({ uid: -1 - i, id: m.id, lv: Math.max(1, lv + (boss ? 2 : Math.floor(Math.random() * 3) - 1)), star: Math.min(RARITY[m.ra].stars, Z.star || 0), boss });
   }
   return out;
 }
 // now and then a pack that fights as one: four of one element (its team bonus at the top), or two pairs of elements
 // that set off a reaction together (a combo) - the land's levels and rarities, but chosen to fit
 export function bondFoes(zone, stage) {
-  const Z = ZONES[zone], lv = Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * ((stage - 1) / (STAGES - 1)));
+  const Z = ZONES[zone], lv = Math.round(Z.lv[0] + (Z.lv[1] - Z.lv[0]) * ((stage - 1) / (STAGES - 1))), kin = folk(zone);
   let els, kind;
   if (Math.random() < 0.5) { const e = pick(Z.els); els = [e, e, e, e, pick(Z.els)]; kind = e; }
-  else { const cs = Object.entries(COMBOS).filter(([, c]) => c.els.some((e) => Z.els.includes(e))), [k, c] = pick(cs.length ? cs : Object.entries(COMBOS)); els = [c.els[0], c.els[0], c.els[1], c.els[1], pick(c.els)]; kind = k; }
+  else { const cs = Object.entries(COMBOS).filter(([, c]) => (Z.folk ? c.els.every : c.els.some).call(c.els, (e) => Z.els.includes(e))), [k, c] = pick(cs.length ? cs : Object.entries(COMBOS)); els = [c.els[0], c.els[0], c.els[1], c.els[1], pick(c.els)]; kind = k; }
   // (a bigger pack: more of the same kinds)
-  for (let n = packSize(); els.length < n;) els.push(els[els.length % 4]);
+  for (let n = Z.pack || packSize(); els.length < n;) els.push(els[els.length % 4]);
   const out = els.map((el, i) => {
     let r = Math.random() * 100, ra = 'N'; for (let k = 0; k < 5; k++) { r -= Z.ra[k]; if (r < 0) { ra = RARITIES[k]; break; } }
-    const p = MONSTERS.filter((m) => m.ra === ra && m.el === el), m = pick(p.length ? p : MONSTERS.filter((x) => x.el === el));
-    return { uid: -1 - i, id: m.id, lv: Math.max(1, lv + Math.floor(Math.random() * 3) - 1), star: 0 };
+    const p = kin.filter((m) => m.ra === ra && m.el === el), m = pick(p.length ? p : kin.filter((x) => x.el === el).length ? kin.filter((x) => x.el === el) : MONSTERS.filter((x) => x.el === el));
+    return { uid: -1 - i, id: m.id, lv: Math.max(1, lv + Math.floor(Math.random() * 3) - 1), star: Math.min(RARITY[m.ra].stars, Z.star || 0) };
   });
   out.kind = kind; return out;
 }

@@ -82,6 +82,8 @@ const EAST_REGIONS = {
   abyss:    { name: ['稜晶深淵', 'The Prism Abyss'], c: [sc(218), sc(40)], r: 40, music: 'abyss', bg: 'abyss', cave: true },
   noonhall: { name: ['正午宮殿', 'The Noon Halls'], c: [sc(218), sc(132) - 40], r: 24, music: 'noon', bg: 'noon', cave: true },
   skycity:  { name: ['天空之城', 'The Sky Citadel'], c: [1000, 500], r: 24, music: 'sky', bg: 'sky', cave: true },
+  trench:   { name: ['龍宮海溝', 'The Dragon Trench'], c: [1228, 616], r: 56, music: 'deep', bg: 'sea' },
+  hell:     { name: ['幽冥地府', 'The Underworld'], c: [sc(396), sc(52)], r: 38, music: 'abyss', bg: 'abyss', cave: true },
 };
 for (const [k, r] of Object.entries(EAST_REGIONS)) { r.c0 = r.c; r.east = true; REGIONS[k] = r; }
 // a village is built from its old plan, moved to where its centre is now
@@ -267,7 +269,7 @@ export function generate() {
   for (const [town, f] of [['hearth', buildHearthvale], ['fenside', buildFenside], ['saltmere', buildSaltmere], ['dunewell', buildDunewell], ['frostgate', buildFrostgate]]) { building(town); f(); building(null); }
   buildHermit(); buildRuins(); buildSpire();
   // the east, and what lies under the old land
-  buildEast(); buildAbyss(); buildNoonHalls(); buildOldExtras();
+  buildEast(); buildAbyss(); buildNoonHalls(); buildHell(); buildOldExtras();
   placeCrystals(); placeChests(); placeHomes(); placeSpawns(); placeShards(); placeSigns(); placeHerbs(); placeFishing(); placeEin(); placeDecor();
   placeEast();
   // climbs with a reward at the top, set where nothing else stands
@@ -622,6 +624,16 @@ export const NOON = { x: sc(218), z: sc(132) - 40, r: 24 };
 // the Sky Citadel: a city on a floating disc high over the open sea between the old land and the cloud isles, reached
 // only by the long stair that winds round a white tower on the islet below it
 export const SKYC = { x: 1000, z: 500, r: 22, y: 52, tx: 1000, tz: 532, foot: 10 };
+// the Dragon Trench: a deep floor in the open sea south of Clockwork Isle, ringed by a low reef, with kelp, crystals and
+// the Dragon King's palace standing dry inside its walls (its roof just breaking the waves; pz: the palace's middle);
+// an islet on the north rim to dive from
+export const TRENCH = { c: [1228, 616], r: 44, pz: 612, isle: [1228, 560] };
+TRENCH.throne = [TRENCH.c[0] + 0.5, 3, TRENCH.pz - 9.5];
+// the Underworld: a cavern under Emberpeak whose floor steps down to the north, a river of lava with a bridge across it,
+// and King Yama's hall beyond; the way in is a stair from the Gate of Ghosts on the volcano's south slope, sealed until
+// the Dragon King is beaten (gate: where the seal stands, set when it is built)
+export const HELL = { x: sc(396), z: sc(52), r: 38, ceil: 24, gate: null };
+HELL.throne = [HELL.x + 0.5, 5, HELL.z - 31.5];
 // the sky islands: [x, z, top, radius]
 export const SKY = [[1030, 378, 38, 8], [1052, 358, 40, 9], [1074, 336, 42, 9], [1050, 316, 44, 15], [1088, 296, 46, 11], [1022, 300, 42, 8], [1052, 296, 54, 5], [1096, 360, 40, 7]];
 // world gates: blocks that stand until something lets them go (see applyWorldFlags)
@@ -634,6 +646,7 @@ const ISLES = [
   [1030, 394, 10, 10],
   [1000, 534, 13, 10],
   [1232, 830, 6, 10], [1154, 785, 6, 10], [1154, 875, 6, 10],
+  [1228, 560, 6, 9],
 ];
 function eastHeight(x, z) {
   let h = SEA - 3 + (fbm(x / 40, z / 40, 90) - 0.5) * 2;
@@ -645,6 +658,9 @@ function eastHeight(x, z) {
   // Deepholm: a high plateau with a beach round its foot
   const dd = Math.hypot(x - DEEP.c[0], z - DEEP.c[1]);
   if (dd < 78) h = Math.max(h, dd < 60 ? 46 + (fbm(x / 20, z / 20, 92) - 0.5) * 2 : dd < 68 ? 46 - (dd - 60) / 8 * 38 : SEA + 2 - (dd - 68) / 10 * 4);
+  // the Dragon Trench: the floor on the bottom of the world, a reef round it
+  const dt = Math.hypot(x - TRENCH.c[0], z - TRENCH.c[1]);
+  if (dt < TRENCH.r) h = 1 + (fbm(x / 9, z / 9, 160) > 0.62 ? 1 : 0); else if (dt < TRENCH.r + 5) h = Math.max(h, SEA - 2);
   // Vael: a basin below the sea inside a ring of coral
   const dv = Math.hypot(x - VAEL.c[0], z - VAEL.c[1]);
   if (dv < VAEL.r) h = 2; else if (dv < VAEL.r + 4.5) h = 10;
@@ -657,6 +673,9 @@ function eastTop(x, z, h, steep, reg, r) {
   const dv = Math.hypot(x - VAEL.c[0], z - VAEL.c[1]);
   if (dv < VAEL.r) return r < 0.3 ? B.coral : B.sandstone;
   if (dv < VAEL.r + 4.5) return B.coral;
+  const dt = Math.hypot(x - TRENCH.c[0], z - TRENCH.c[1]);
+  if (dt < TRENCH.r) return r < 0.12 ? B.coral : r < 0.45 ? B.gravel : B.sand;
+  if (dt < TRENCH.r + 5) return r < 0.5 ? B.coral : B.stone;
   if (h <= SEA) return r < 0.22 ? B.coral : B.sand;
   if (h <= SEA + 2) return B.sand;
   if (reg === 'clock' || reg === 'cogwick') return steep ? B.stone : r < 0.15 ? B.gravel : B.grass;
@@ -688,13 +707,41 @@ export function regionAt3(x, y, z) {
   } else {
     if (y < 22 && Math.hypot(x - SPIRE.x, z - SPIRE.z) < 42) return 'abyss';
     if (y < 12.5 && Math.hypot(x - NOON.x, z - NOON.z) < NOON.r + 2) return 'noonhall';
+    if (y < HELL.ceil && Math.hypot(x - HELL.x, z - HELL.z) < HELL.r + 2) return 'hell';
   }
   return regionAt(x, z);
 }
 const npcm = (id, model, pos, talk, extra = {}) => W.ents.push({ type: 'npc', id, model, pos: [pos[0] + OX, pos[1], pos[2] + OZ], face: 0, talk, ...extra });
 const pushGate = (id, open, blocks) => { GATES.push({ id, open, blocks, isOpen: false }); for (const [x, y, z, b] of blocks) set(x, y, z, b); };
 
-function buildEast() { buildTidehaven(); buildCogwick(); buildSky(); buildVael(); buildTower(); buildDeep(); buildReef(); buildSkyCity(); }
+function buildEast() { buildTidehaven(); buildCogwick(); buildSky(); buildVael(); buildTower(); buildDeep(); buildReef(); buildSkyCity(); buildTrench(); }
+// the Dragon Trench: kelp (green columns) and crystals on the floor, four stacks breaking the surface round the rim, and
+// the palace: 23 by 21, a floor of gold and sky-stone a block up, dry inside (four blocks high), walls of sky-stone
+// banded with gold, the roof at the sea's top, gold towers at the corners, a door to the south, rows of coral pillars
+// and the Dragon King's dais at the north end
+function buildTrench() {
+  const [cx, cz] = TRENCH.c, R = TRENCH.r, pz = TRENCH.pz, x0 = cx - 11, x1 = cx + 11, z0 = pz - 14, z1 = pz + 6;
+  for (let z = cz - R; z <= cz + R; z++) for (let x = cx - R; x <= cx + R; x++) {
+    if (Math.hypot(x - cx, z - cz) > R - 1 || (x >= x0 - 3 && x <= x1 + 3 && z >= z0 - 3 && z <= z1 + 6)) continue;
+    const r = rand(x, z, 161), g = W.height[z * WX + x];
+    if (r < 0.03) { const k = 2 + Math.floor(rand(x, z, 162) * 3); for (let y = g; y < g + k && y < SEA; y++) set(x, y, z, B.hedge); }
+    else if (r > 0.994) { const k = 2 + Math.floor(rand(x, z, 163) * 3); for (let y = g; y < g + k && y < SEA; y++) set(x, y, z, B.crystal); }
+  }
+  for (const a of [0.5, 2.1, 3.6, 5.2]) {
+    const sx = Math.round(cx + Math.cos(a) * (R - 4)), sz = Math.round(cz + Math.sin(a) * (R - 4));
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) if (Math.abs(dx) + Math.abs(dz) < 2) for (let y = 1; y <= SEA + 3; y++) set(sx + dx, y, sz + dz, y > SEA + 1 ? B.coral : B.stone);
+  }
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    const wall = x === x0 || x === x1 || z === z0 || z === z1;
+    set(x, 0, z, B.sandstone); set(x, 1, z, (x + z) % 2 ? B.gold : B.skystone);
+    for (let y = 2; y <= SEA; y++) set(x, y, z, y === SEA ? B.skystone : wall ? (y === 4 ? B.gold : B.skystone) : B.air);
+  }
+  for (const sx of [x0, x1]) for (const sz of [z0, z1]) for (let y = 2; y <= SEA + 4; y++) set(sx, y, sz, y === SEA + 4 ? B.crystal : B.gold);
+  for (let x = cx - 1; x <= cx + 1; x++) for (let y = 2; y <= 4; y++) set(x, y, z1, B.air);
+  for (const px of [cx - 6, cx + 6]) for (let z = z0 + 3; z <= z1 - 2; z += 4) for (let y = 2; y < SEA; y++) set(px, y, z, y === SEA - 1 ? B.crystal : B.coral);
+  fill(cx - 3, 2, z0 + 1, cx + 3, 2, z0 + 4, B.gold); fill(cx - 1, 3, z0 + 1, cx + 1, 3, z0 + 1, B.silver);
+  for (let z = z1 + 1; z <= z1 + 8; z++) for (let x = cx - 1; x <= cx + 1; x++) set(x, 0, z, B.gold);
+}
 // the Sky Citadel. The stair: two steps along for every one up, two blocks wide, round a 7 x 7 tower of sky-stone,
 // with a low wall on the outside, about two and a half turns from the islet (y 10) to the city (y 52); then a
 // bridge north onto the disc. The disc: sky-stone, thick in the middle and thin at the rim, streets in a cross,
@@ -968,6 +1015,59 @@ function buildNoonHalls() {
   // the old captain's spirit waits just inside
   npcm('nh_captain', 'kaykit/Skeleton_Warrior', [cx + 3.5, 4, cz + 18.5], 'nh_captain', { face: 2, tint: '#a8d8ff' });
 }
+// under Emberpeak: the Underworld. The floor steps down a block every four going north, from y 15 by the stair to y 4,
+// where a river of lava runs east to west under a red bridge; beyond it King Yama's hall of red wood banded with gold,
+// his dais at the north end. The west of the cavern is the hell of ice, the east the hill of swords (iron spikes); lava
+// glows in pools on the terraces. The stair climbs south to the Gate of Ghosts on the slope, sealed with ruby.
+function buildHell() {
+  const { x: cx, z: cz, r, ceil } = HELL, floorAt = (z) => Math.max(4, Math.min(16, 4 + Math.floor((z - (cz - 6)) / 4)));
+  for (let z = cz - r; z <= cz + r; z++) for (let x = cx - r; x <= cx + r; x++) {
+    if (Math.hypot(x - cx, z - cz) > r * (0.9 + fbm(x / 9, z / 9, 170) * 0.15)) continue;
+    const f = floorAt(z), roof = Math.min(ceil, W.height[z * WX + x] - 4), k = rand(x, z, 171);
+    if (roof < f + 4) continue;
+    for (let y = f; y <= roof; y++) set(x, y, z, B.air);
+    const icy = x < cx - 15, swords = x > cx + 15;
+    set(x, f - 1, z, icy ? (k < 0.4 ? B.ice : B.snow) : k < 0.12 ? B.ruby : k < 0.55 ? B.redstone : B.coal);
+    if (!icy && Math.abs(x - cx) > 3 && z > cz - 4 && fbm(x / 7, z / 7, 172) > 0.68) set(x, f - 1, z, B.lava);
+    if (swords && k > 0.93) for (let y = f; y < f + 1 + Math.floor(rand(x, z, 173) * 3); y++) set(x, y, z, B.iron);
+    if (icy && k > 0.96) for (let y = f; y < f + 2 + Math.floor(rand(x, z, 174) * 4); y++) set(x, y, z, B.ice);
+    if (rand(x, z, 175) > 0.985) set(x, roof, z, B.ruby);
+  }
+  // great pillars holding up the roof
+  for (const [px, pz] of [[-20, 14], [18, 20], [-12, 30], [24, -2], [-26, -6], [10, 6]]) for (let dx = 0; dx <= 1; dx++) for (let dz = 0; dz <= 1; dz++) for (let y = 1; y <= ceil; y++) set(cx + px + dx, y, cz + pz + dz, y % 5 ? B.coal : B.redstone);
+  // the river of lava and the bridge
+  for (let z = cz - 13; z <= cz - 9; z++) for (let x = cx - r; x <= cx + r; x++) if (get(x, 5, z) === B.air || get(x, 4, z) === B.air) { set(x, 3, z, B.lava); set(x, 4, z, B.lava); }
+  for (let z = cz - 14; z <= cz - 8; z++) {
+    const up = z >= cz - 12 && z <= cz - 10 ? 1 : 0;
+    for (let x = cx - 1; x <= cx + 1; x++) { set(x, 3 + up, z, B.redwood); for (let y = 4 + up; y <= 7; y++) set(x, y, z, B.air); }
+    for (const s2 of [-2, 2]) { set(cx + s2, 3 + up, z, B.redwood); set(cx + s2, 4 + up, z, B.redwood); }
+  }
+  // King Yama's hall
+  const x0 = cx - 10, x1 = cx + 10, z0 = cz - r + 3, z1 = cz - 16;
+  for (let x = x0; x <= x1; x++) for (let z = z0; z <= z1; z++) {
+    const wall = x === x0 || x === x1 || z === z0 || z === z1;
+    set(x, 3, z, (x + z) % 2 ? B.coal : B.ruby);
+    for (let y = 4; y <= 11; y++) set(x, y, z, y === 11 ? B.brick : wall ? (y === 8 ? B.gold : B.redwood) : B.air);
+  }
+  for (let x = cx - 1; x <= cx + 1; x++) for (let y = 4; y <= 6; y++) set(x, y, z1, B.air);
+  for (const px of [cx - 5, cx + 5]) for (let z = z0 + 4; z <= z1 - 2; z += 4) for (let y = 4; y <= 10; y++) set(px, y, z, y === 10 ? B.gold : B.redwood);
+  fill(cx - 3, 4, z0 + 1, cx + 3, 4, z0 + 3, B.gold); fill(cx - 1, 5, z0 + 1, cx + 1, 6, z0 + 1, B.redwood);
+  for (const sx of [x0 + 2, x1 - 2]) { set(sx, 4, z0 + 2, B.gold); set(sx, 5, z0 + 2, B.lava); }
+  // the stair up to the gate: a block up for each block south until it meets the slope
+  let z = cz + r - 2, y = floorAt(z);
+  for (; z < cz + r + 40; z++, y++) {
+    if (W.height[z * WX + cx] <= y + 1) break;
+    for (let x = cx - 1; x <= cx + 1; x++) { set(x, y - 1, z, B.redstone); for (let yy = y; yy <= y + 3; yy++) set(x, yy, z, B.air); }
+    for (const s2 of [-2, 2]) for (let yy = y - 1; yy <= y + 3; yy++) if (!solid(get(cx + s2, yy, z))) set(cx + s2, yy, z, B.redwood);
+  }
+  // the gate: red posts and a gold lintel at the mouth, the way in sealed with ruby just inside
+  for (const s2 of [-2, 2]) for (let yy = y - 1; yy <= y + 4; yy++) set(cx + s2, yy, z, B.redwood);
+  for (let x = cx - 2; x <= cx + 2; x++) { set(x, y + 4, z, B.gold); set(x, y - 1, z, B.redstone); for (let k = 1; k <= 3; k++) for (let yy = y; yy <= y + 3; yy++) if (x > cx - 2 && x < cx + 2) set(x, yy, z + k, B.air); }
+  const blocks = [];
+  for (let x = cx - 1; x <= cx + 1; x++) for (let yy = y; yy <= y + 3; yy++) blocks.push([x, yy, z - 1, B.ruby]);
+  pushGate('hell', (st) => st.flags.hellOpen, blocks);
+  HELL.gate = [cx + 0.5, y, z + 1.5];
+}
 // new folk in the old villages: masters of the crafts, a smith, a cook, the arena keeper, and the ship's dock
 function buildOldExtras() {
   // each stands on the ground where they are (ground() follows the village's offset while building)
@@ -1068,6 +1168,13 @@ function placeEast() {
   W.homes.push({ id: 'h_skyfoot', pos: spotAt(SKYC.tx + 4, SKYC.foot, SKYC.tz + 6) }, { id: 'h_skycity', pos: spotAt(SKYC.x + 3, SKYC.y, SKYC.z + 4) });
   for (const [x, z] of [[-17, 6], [16, 8], [-2, 19], [17, -6], [-16, -5]]) W.chests.push({ id: `sc${x}_${z}`, item: 'coin', n: 1, pos: spotAt(SKYC.x + x, SKYC.y, SKYC.z + z) });
   W.chests.push({ id: 'sc_summit', item: 'coin', n: 1, pk: true, pos: [SKYC.x + 0.5, SKYC.y + 1, SKYC.z - 17.5] });
+  // the Dragon Trench: a home stone on the islet, chests on the sea floor and by the Dragon King's dais; the Underworld:
+  // a home stone at the foot of the stair, chests on the terraces, in the ice and among the swords, and two in the hall
+  W.homes.push({ id: 'h_trench', pos: spot(...TRENCH.isle) }, { id: 'h_hell', pos: spotAt(HELL.x + 3, 15, HELL.z + 33) });
+  for (const [x, z] of [[-26, -12], [24, -20], [-18, 22], [28, 18], [4, 34], [-34, 4]]) { const X = TRENCH.c[0] + x, Z = TRENCH.c[1] + z; W.chests.push({ id: `tr${x}_${z}`, item: 'coin', n: 1, pos: [X + 0.5, ground(X, Z), Z + 0.5] }); }
+  W.chests.push({ id: 'tr_dais', item: 'coin', n: 1, pos: [TRENCH.c[0] + 5.5, 2, TRENCH.pz - 11.5] });
+  for (const [x, z] of [[-24, 18], [22, 26], [-28, -2], [27, -4], [-8, 8], [12, -4]]) W.chests.push({ id: `hl${x}_${z}`, item: 'coin', n: 1, pos: spotAt(HELL.x + x, Math.max(4, Math.min(16, 4 + Math.floor((z + 6) / 4))), HELL.z + z) });
+  W.chests.push({ id: 'hl_hall1', item: 'coin', n: 1, pos: [HELL.x - 7.5, 4, HELL.z - 33.5] }, { id: 'hl_hall2', item: 'coin', n: 1, pos: [HELL.x + 8.5, 4, HELL.z - 33.5] });
   // docks where the ship can be called
   dockAt('d_salt', ...tw('saltmere')(414, 336)); dockAt('d_tide', 1000, 640); dockAt('d_cog', 1150, 452); dockAt('d_gale', 1030, 404); dockAt('d_deep', DEEP.c[0], DEEP.c[1] + 72); dockAt('d_vael', VAEL.c[0], VAEL.c[1] - VAEL.r - 3); dockAt('d_kraken', 1100, 688);
   // ore veins: on the old land and in the deep places

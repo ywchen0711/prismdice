@@ -1,19 +1,19 @@
 // 晶骰萌獸 · Prismdice: buy monsters, fight with them for coins, spend the coins on dice that roll new monsters (the
 // dearer the die, the rarer they come), and take a stronger team to the richer lands. Screens: the lands (fight),
-// the dice, the shop, the tamer's monsters, the book of all 300. Touch first (iPad and phones), mouse and keys too.
+// the dice, the shop, the tamer's monsters, the book of all 400. Touch first (iPad and phones), mouse and keys too.
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal } from './data.js?v=29';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=29';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=29';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=29';
-import { REGIONS } from './pw/world.js?v=29';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal, folk } from './data.js?v=30';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=30';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=30';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=30';
+import { REGIONS, regionAt3 } from './pw/world.js?v=30';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=29';
-import { fight, REACT, MARK_ICON } from './battle.js?v=29';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=29';
-import { openRace } from './race.js?v=29';
+import { Stage, Die } from './stage.js?v=30';
+import { fight, REACT, MARK_ICON } from './battle.js?v=30';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=30';
+import { openRace } from './race.js?v=30';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -23,6 +23,7 @@ const world = new Field(st, art); st.worldG = world.g;
 const CB = {
   region: (r) => enterRegion(r), meet: (w) => meet(w), luck: () => teamBonus('luck'), opened: (id) => !!(S.opened && S.opened[id]), beaten: (id) => !!(S.legends && S.legends[id]),
   chest: (c) => openChest(c), home: (h) => touchHome(h), legend: (L) => meetLegend(L), portal: (pt) => portalModal(pt),
+  sealed: () => toast(L('👹 鬼門關緊閉著……打倒深海龍宮的東海龍王，門才會打開。', '👹 The Gate of Ghosts is shut... beat the Dragon King in the Dragon Palace Deep and it opens.')),
 };
 // the others, live: where I am goes out a few times a second while I move (and now and then when I stand still)
 let live = null, sentAt = 0, lastSent = null, teamAt = 0;
@@ -162,6 +163,8 @@ async function home() {
   const team = S.team.map(byUid).filter(Boolean);
   st.clearMons(); st.orbit = false; st.camT = null; st.worldZone = 'meadow'; st.show(true); st.scene.background = new THREE.Color(0x9adcff);
   if (!world.placed) { const p = world.safePlace(S.pos); world.place(p || world.start); if (!p) S.pos = null; world.placed = true; }
+  // the Gate of Ghosts stands open once the Dragon King has been beaten
+  if (S.legends && S.legends.aoguang) world.openGate('hell');
   world.setTeam(team.map((m) => m.id)); world.paused = tab !== 'world'; world.reg = null; goLive();
 }
 // generating the land takes a few seconds the first time
@@ -170,8 +173,8 @@ async function buildWorld() {
   await new Promise((r) => setTimeout(r, 50)); await world.build(); o.remove();
 }
 // a new region underfoot: its name, a warning if it is far beyond the team; villages are safe
-const recPower = (z) => { const Z = ZONES[z], lv = (Z.lv[0] + Z.lv[1]) / 2, ra = ['N', 'N', 'R', 'R', 'SR', 'SR', 'SSR', 'SSR'][ZONE_IDS.indexOf(z)], pool = MONSTERS.filter((m) => m.ra === ra);
-  return Math.round(pool.reduce((a, B) => a + power({ id: B.id, lv, star: 0 }), 0) / pool.length * 3 * 0.8); };
+const recPower = (z) => { const Z = ZONES[z], lv = (Z.lv[0] + Z.lv[1]) / 2, ra = ['N', 'N', 'R', 'R', 'SR', 'SR', 'SSR', 'SSR', 'UR', 'UR'][ZONE_IDS.indexOf(z)], pool = folk(z).filter((m) => m.ra === ra);
+  return Math.round(pool.reduce((a, B) => a + power({ id: B.id, lv, star: Z.star || 0 }), 0) / pool.length * 3 * 0.8 * (Z.might || 1)); };
 function regionName(r) { const R0 = REGIONS[r]; return R0 ? R0.name[LANG === 'en' ? 1 : 0] : ''; }
 function enterRegion(r) {
   const tier = TIER[r]; S.visited = S.visited || {}; const first = !S.visited[r]; S.visited[r] = 1; save();
@@ -223,7 +226,7 @@ function portalModal(pt) {
   touchHome(pt.home); sfx('warp');
   const box = h('div', '', `<h2>🌀 ${L('傳送門', 'Portal')}</h2><div class="small">${L('選一個目的地。去過的地方（碰過那裡的歸家石或傳送門）才能傳送。', 'Choose where to go. You can travel to places you have reached (touched their home stone or portal).')}</div>`);
   const list = h('div', ''); list.style.cssText = 'max-height:56vh;overflow:auto;margin-top:8px';
-  const rows = world.portals.map((q) => { const tz = tierAt(q.pos.x, q.pos.z), Z = tz ? ZONES[tz] : null; return { q, Z, lv: Z ? Z.lv[0] : 0 }; }).sort((a, b) => a.lv - b.lv);
+  const rows = world.portals.map((q) => { const tz = TIER[regionAt3(q.home.pos.x, q.home.pos.y, q.home.pos.z)] || tierAt(q.pos.x, q.pos.z), Z = tz ? ZONES[tz] : null; return { q, Z, lv: Z ? Z.lv[0] : 0 }; }).sort((a, b) => a.lv - b.lv);
   for (const { q, Z } of rows) {
     const open = S.homes && S.homes[q.id], here = q === pt, r = h('div', 'zone', `<div class="zn" style="font-size:16px">${q.home.name[LANG === 'en' ? 1 : 0] || q.id}${here ? L('（這裡）', ' (here)') : ''}</div><div class="small">${Z ? `${Z.name} · Lv ${Z.lv[0]}–${Z.lv[1]}` : L('村莊（沒有怪物）', 'A village (no monsters)')}</div><div class="sp"></div>`);
     r.style.cssText = 'padding:6px 10px;margin-bottom:5px;align-items:center;gap:8px' + (open ? '' : ';opacity:.5');
@@ -235,9 +238,11 @@ function portalModal(pt) {
 }
 function touchHome(hm) { S.homes = S.homes || {}; S.lastHome = hm.id; if (S.homes[hm.id]) return; S.homes[hm.id] = 1; save(); sfx('warp'); toast(L(`觸碰了歸家石（${hm.name[0]}）——之後可以從地圖傳送回來`, `Home stone touched (${hm.name[1]}): travel back to it from the map`)); }
 // a legend on its high place: a hard fight; beaten, it joins
-function meetLegend(Lg) { if (busy) return; const Z = ZONES[Lg.tier], top = Math.max(Z.lv[1] + 8, 40), el = MON[Lg.id].el, att = MONSTERS.filter((m) => m.ra === 'SSR' && m.el === el).slice(0, 2), sr = MONSTERS.filter((m) => m.ra === 'SR' && m.el === el).slice(0, 2);
-  const at = (a, i, lv) => ({ uid: -1 - i, id: a ? a.id : Lg.id, lv, star: 0 });
-  const lineup = [at(att[0], 0, top - 4), at(sr[0], 1, top - 6), { uid: -3, id: Lg.id, lv: top, star: 2, boss: true }, at(sr[1], 3, top - 6), at(att[1], 4, top - 4)];
+// (the two kings past the abyss: their court comes with the land's stars, and in the hells as many as a pack there)
+function meetLegend(Lg) { if (busy) return; const Z = ZONES[Lg.tier], top = Math.max(Z.lv[1] + (Z.king || 8), 40), el = MON[Lg.id].el, kin = folk(Lg.tier), att = kin.filter((m) => m.ra === 'SSR' && m.el === el).slice(0, 2), sr = kin.filter((m) => m.ra === 'SR' && m.el === el).slice(0, 2);
+  const at = (a, i, lv) => ({ uid: -1 - i, id: a ? a.id : Lg.id, lv, star: a ? Math.min(RARITY[a.ra].stars, Z.star || 0) : 0 });
+  const lineup = [at(att[0], 0, top - 4), at(sr[0], 1, top - 6), { uid: -3, id: Lg.id, lv: top, star: Math.max(2, Z.star || 0), boss: true }, at(sr[1], 3, top - 6), at(att[1], 4, top - 4)];
+  if (Z.folk) { const more = kin.filter((m) => m.ra === 'SSR' && m.el !== el); for (let i = 0; lineup.length < (Z.pack || 7); i++) lineup.push(at(more[(i * 5) % more.length], lineup.length, top - 6)); }
   world.paused = true; toast(L(`傳說之獸 ${MON[Lg.id].name} 出現了！`, `The legendary ${MON[Lg.id].name} appears!`)); setTimeout(() => go(Lg.tier, STAGES, { lineup, legend: Lg.id }), 900); }
 // meeting wild monsters (or a guardian) on the land: a fight
 function meet(w) { if (busy) return; world.paused = true; go(w.tier, w.rare || w.boss ? STAGES : w.stage || 5, w); }
@@ -271,7 +276,7 @@ function helpModal() {
     + sec(L('怎麼玩', 'How it plays'), `<ul><li>${L('碰到野生怪物就開戰，六隻一隊自動戰鬥（野生怪物常常有七、八隻），打贏得金幣與經驗。野生怪物和你的怪物規則完全一樣，只是等級依地區而定。', 'Touch wild monsters to fight; six on a side fight by themselves (wild packs are often seven or eight); wins pay coins and experience. Wild monsters follow exactly your rules; only their levels depend on where they live.')}</li>
       <li>${L('金幣可以在「骰子」擲出新怪物（越貴越稀有，重複會升星），或在「商店」直接買。', 'Spend coins on dice (dearer dice roll rarer; duplicates gain stars) or buy in the shop.')}</li>
       <li>${L('離爐心村越遠、越高、越深，怪物越強、獎勵越多。村莊裡沒有怪物。', 'The farther from Hearthvale, the higher and the deeper, the stronger the monsters and the richer the rewards. Villages have none.')}</li>
-      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。🔗 腳下有旋轉藍色三弧圈的是「羈絆隊」：同屬性四隻或組合技搭配，比較難打。💊 商店的藥品店賣藥水（幸運、金幣、經驗、力量、護盾）、援軍號角（十分鐘內七隻上場）、鳳凰羽毛（戰鬥中復活一次）和升級糖果，放進背包 🎒 使用；背包格數可以擴充。八隻傳說之獸在最險要的地方等你。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. 🔗 A turning blue ring of three arcs marks a bonded pack: four of an element or a combo, harder to beat. 💊 The medicine shop sells potions (luck, coins, learning, power, guard), the Rally Horn (seven monsters fight for ten minutes), the Phoenix Feather (one rise from a fall in a fight) and Level Candy; they go in the bag 🎒, which can be made bigger. Eight legends wait in the hardest places.')}</li>
+      <li>${L('✨ 發光的稀有怪物（帶著護衛）會躲你，追上打倒就加入。⚠️ 偶爾會出現紅圈的大頭目，等級比該區高、獎勵三倍。🔗 腳下有旋轉藍色三弧圈的是「羈絆隊」：同屬性四隻或組合技搭配，比較難打。💊 商店的藥品店賣藥水（幸運、金幣、經驗、力量、護盾）、援軍號角（十分鐘內七隻上場）、鳳凰羽毛（戰鬥中復活一次）和升級糖果，放進背包 🎒 使用；背包格數可以擴充。八隻傳說之獸在最險要的地方等你；深海龍宮的東海龍王和十八層地獄的閻羅王坐在各自的王座上，非常難打（地獄要喝藥水、吹援軍號角讓七隻上場才有機會）。', '✨ Shining rare monsters (with an escort) run from you: beat one and it joins. ⚠️ Now and then a big boss with a red ring appears, above the land in level, paying triple. 🔗 A turning blue ring of three arcs marks a bonded pack: four of an element or a combo, harder to beat. 💊 The medicine shop sells potions (luck, coins, learning, power, guard), the Rally Horn (seven monsters fight for ten minutes), the Phoenix Feather (one rise from a fall in a fight) and Level Candy; they go in the bag 🎒, which can be made bigger. Eight legends wait in the hardest places; the Dragon King in the Dragon Palace Deep and King Yama in the Eighteen Hells sit on their thrones, very hard to beat (in the hells, drink the potions and blow the Rally Horn for seven on the field to stand a chance).')}</li>
       <li>${L('每塊歸家石旁有一座🌀傳送門，走進去就能傳送到其他去過的地區（也可以從地圖點歸家石傳送）；戰敗會回到最後碰過的歸家石。', 'Beside every home stone stands a 🌀 portal: step in to travel to any region you have reached (or tap a home stone on the map); beaten, you wake at the last one.')}</li></ul>`)
     + sec(L('可以探索的地方', 'Places to explore'), `<ul><li>${L('金色光柱：攀爬難關，登頂寶箱有大獎。', 'Golden beams: climbs with big prizes at the top.')}</li>`
       + PLACES.map((p) => `<li>${p.icon} <b>${regionName(p.id) || p.id}</b>：${L(p.how[0], p.how[1])}${S.visited && S.visited[p.id] ? ' ✓' : ''}</li>`).join('') + `<li>${L('第一次發現秘境會得到獎勵。', 'Finding a hidden place the first time brings a reward.')}</li></ul>`)
@@ -378,7 +383,7 @@ async function go(z, stage, wild) {
   const fs = wild && wild.lineup ? wild.lineup : foes(z, stage); fs.forEach((f) => (S.seen[f.id] = 1));
   const kit = fightKit(team);
   if (kit.extra) toast(`📯 ${L('援軍', 'Rally')}：${MON[kit.extra.id].name}`);
-  const won = await battle(z, `${ZONES[z].name} · ${wild && wild.boss ? '⚠️ ' + L('頭目', 'Boss') : wild && wild.rare ? '✨ ' + L('稀有', 'Rare') : wild && wild.bond ? '🔗 ' + L('羈絆隊', 'Bonded pack') : stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, kit.team, fs, { music: stage === STAGES ? 'boss' : 'battle', items: kit.items, revive: kit.revive });
+  const won = await battle(z, `${ZONES[z].name} · ${wild && wild.boss ? '⚠️ ' + L('頭目', 'Boss') : wild && wild.rare ? '✨ ' + L('稀有', 'Rare') : wild && wild.bond ? '🔗 ' + L('羈絆隊', 'Bonded pack') : stage === STAGES ? L('守護獸', 'Guardian') : L(`第 ${stage} 戰`, `Fight ${stage}`)}`, kit.team, fs, { music: stage === STAGES ? 'boss' : 'battle', items: kit.items, revive: kit.revive, might: ZONES[z].might });
   const r = reward(z, stage, won, {}); pushScore();
   // a rare one beaten joins the team's box; a legend too (once)
   let joined = null;
@@ -388,7 +393,8 @@ async function go(z, stage, wild) {
   if (won) jingle('victory'); else jingle('gameover');
   const res = h('div', 'panel', `<div class="t">${won ? L('勝利！', 'Victory!') : L('落敗…', 'Defeated…')}</div>`
     + (won ? `<div class="c">🪙 +${fmt(r.coins)}</div>` + r.ups.map(([m, n]) => `<div>${MON[m.id].name} Lv ${m.lv} <span style="color:var(--good)">▲${n}</span></div>`).join('') : `<div class="small">${L('試試別的屬性，或花金幣訓練、擲骰子找更強的夥伴。', 'Try other elements, train with coins, or roll dice for stronger friends.')}</div>`)
-    + (joined ? `<div style="color:var(--gold);margin-top:6px">✨ ${MON[joined.mon.id].name} ${joined.kind === 'new' ? L('加入了你的隊伍！', 'joins you!') : L('升星！', 'star up!')}</div>` : ''));
+    + (joined ? `<div style="color:var(--gold);margin-top:6px">✨ ${MON[joined.mon.id].name} ${joined.kind === 'new' ? L('加入了你的隊伍！', 'joins you!') : L('升星！', 'star up!')}</div>` : '')
+    + (won && wild && wild.legend === 'aoguang' ? `<div style="color:var(--bad);margin-top:6px">👹 ${L('熔岩峰南坡的鬼門關打開了……十八層地獄在等你。', 'The Gate of Ghosts on Emberpeak\'s south slope has opened... the Eighteen Hells await.')}</div>` : ''));
   res.id = 'result'; ui.append(res);
   const row = h('div', 'row'); row.style.justifyContent = 'center'; row.style.marginTop = '12px';
   const back = h('button', 'btn', L('繼續探索', 'Explore on'));
@@ -562,7 +568,7 @@ function showMon(B, m) {
   const mm = modal(box);
 }
 
-// ---------------------------------------------------------------- the book of all 300
+// ---------------------------------------------------------------- the book of all 400
 let bookEl = 'all';
 function bookTab(w) {
   const own = Object.keys(S.owned).length, seen = Object.keys(S.seen).length;
@@ -580,7 +586,7 @@ function bookTab(w) {
 function title() {
   st.setLand('meadow'); st.clearMons(); const picks = ['flicktail', 'droplet', 'sproutling', 'snowbun', 'starbit']; picks.forEach((id, i) => st.addMon(id, (i - 2) * 2, 1 + Math.abs(i - 2) * -0.4)); st.orbit = true;
   ui.innerHTML = ''; const t = h('div', ''); t.id = 'title';
-  t.innerHTML = `<h1>${L('晶骰萌獸', 'Prismdice')}</h1><div class="sub">${L('Prismdice · 擲骰收集 300 隻萌獸', '晶骰萌獸 · Roll dice, collect 300 cuties')}</div><div class="small" style="position:absolute;right:12px;bottom:10px">v${window.PD_VER || ''}</div>`;
+  t.innerHTML = `<h1>${L('晶骰萌獸', 'Prismdice')}</h1><div class="sub">${L('Prismdice · 擲骰收集 400 隻萌獸', '晶骰萌獸 · Roll dice, collect 400 cuties')}</div><div class="small" style="position:absolute;right:12px;bottom:10px">v${window.PD_VER || ''}</div>`;
   const go1 = h('button', 'btn', hasSave() ? L('繼續', 'Continue') : L('開始冒險', 'Start'));
   go1.onclick = async () => { initAudio(); sfx('ok'); go1.disabled = true; if (!load()) newGame(); start(); };
   t.append(go1);

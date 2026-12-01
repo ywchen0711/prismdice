@@ -1,4 +1,4 @@
-"""Paints the 200 monsters: each a small round creature (Animagine XL 4.0) on a flat colour that is easy to cut away,
+"""Paints the monsters: each a small round creature (Animagine XL 4.0) on a flat colour that is easy to cut away,
 two takes apiece (a and b) to choose from, then cuts them to sprites with soft edges.
 
     C:/sdenv/Scripts/python tools/paint.py [ids|all] [paint|cut|both] [takes]
@@ -16,7 +16,7 @@ import ai_cut as C
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RAW, OUT, MODELS = os.path.join(ROOT, 'art', 'raw'), os.path.join(ROOT, 'assets', 'mon'), 'C:/sdmodels'
-GREENISH = ('green', 'leaf', 'leaves', 'moss', 'bamboo', 'cactus', 'vine', 'sprout', 'clover', 'frog', 'lotus', 'tree', 'jade', 'azure')
+GREENISH = ('green', 'leaf', 'leaves', 'moss', 'bamboo', 'cactus', 'vine', 'sprout', 'clover', 'frog', 'lotus', 'tree', 'jade', 'azure', 'toxic')
 SIZE = 256
 
 

@@ -3,20 +3,25 @@
 // the isles of the Eastern Sea), built in chunks around the team as it goes. Walk, step up a block, jump, swim the
 // lakes and the sea. Wild monsters live everywhere outside the villages, the stronger the farther and the higher;
 // now and then a rare one shines (beat it and it joins you). Chests hide in hard places; home stones, once touched,
-// let you come back; and on the eight hardest-to-reach spots of the land wait the eight legendary beasts.
+// let you come back; and on the eight hardest-to-reach spots of the land wait the eight legendary beasts. Past the
+// abyss lie two more lands: the Dragon Trench under the Eastern Sea and the Underworld beneath Emberpeak, their kings
+// on their thrones (the Underworld's gate opens once the Dragon King is beaten).
 import * as THREE from 'three';
-import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC } from './pw/world.js?v=29';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC, TRENCH, HELL } from './pw/world.js?v=30';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, MONSTERS, RARITIES } from './data.js?v=29';
-import { foes, bondFoes } from './game.js?v=29';
+import { ZONES, ZONE_IDS, MON, RARITY, RARITIES, folk } from './data.js?v=30';
+import { foes, bondFoes } from './game.js?v=30';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
 export const TIER = { meadow: 'meadow', lake: 'meadow', forest: 'forest', mistfen: 'forest', sporewood: 'forest', coast: 'coast', coral: 'coast', eastsea: 'coast', mesa: 'volcano', ember: 'volcano',
-  mountain: 'frost', rimefield: 'frost', ruins: 'mine', deepholm: 'mine', deep: 'mine', clock: 'temple', clocktower: 'temple', cloud: 'temple', spire: 'temple', vael: 'abyss', abyss: 'abyss', noonhall: 'abyss', skycity: 'abyss' };
+  mountain: 'frost', rimefield: 'frost', ruins: 'mine', deepholm: 'mine', deep: 'mine', clock: 'temple', clocktower: 'temple', cloud: 'temple', spire: 'temple', vael: 'abyss', abyss: 'abyss', noonhall: 'abyss', skycity: 'abyss',
+  trench: 'deepsea', hell: 'inferno' };
 export const tierAt = (x, z) => TIER[regionAt(x, z)] || null;
 // the eight legendary beasts and where they wait (the old crystals' places, each hard to reach)
 const LEGENDS = ['jianmu', 'leviathan', 'goldcrow', 'leize', 'yellowdragon', 'torchdragon', 'glacierking', 'abyssdragon'];
+// and the two kings past the abyss, each on its throne: the Dragon King in his palace, King Yama in his hall
+const KINGS = [{ id: 'aoguang', at: TRENCH.throne, tier: 'deepsea' }, { id: 'yama', at: HELL.throne, tier: 'inferno' }];
 const texCache = {};
 const tex = (url) => { if (!texCache[url]) { const t = new THREE.TextureLoader().load(url); t.colorSpace = THREE.SRGBColorSpace; texCache[url] = t; } return texCache[url]; };
 const fluid = (id) => id === B.water || id === B.lava;
@@ -30,6 +35,8 @@ export const PLACES = [
   { id: 'cloud', kind: 'sky', icon: '☁️', at: [SKY[0][0], SKY[0][1]], how: ['東方之海的上升氣流，把你吹上雲端', "an updraught in the Eastern Sea blows you up to the clouds"] },
   { id: 'clocktower', kind: 'sky', icon: '⚙️', at: [TOWER.x, TOWER.z], how: ['機關島上的高塔，一層層往上爬', 'the tower on Clockwork Isle: climb floor by floor'] },
   { id: 'skycity', kind: 'sky', icon: '🏰', at: [SKYC.x, SKYC.z], how: ['舊大陸東岸外海上的小島，爬上繞著白塔的長長階梯', "an islet in the sea off the old land's east coast: climb the long stair round the white tower"] },
+  { id: 'trench', kind: 'sea', icon: '🐉', at: TRENCH.c, how: ['機關島南方的海溝，從小島潛水下去，龍宮在海底', 'the trench in the sea south of Clockwork Isle: dive from the islet; the palace is on the sea floor'] },
+  { id: 'hell', kind: 'cave', icon: '👹', at: [HELL.x, HELL.z], how: ['熔岩峰南坡的鬼門關，打倒東海龍王後才會打開', 'the Gate of Ghosts on the south slope of Emberpeak, opened once the Dragon King is beaten'] },
 ];
 // the body that bumps into things: about as tall as the picture of the leader
 const PW = 0.3, PH = 1.1;
@@ -43,13 +50,14 @@ export class Field {
     setAtlas(info); say && say(); await new Promise((r) => setTimeout(r, 40));
     generate();
     // the original opened the abyss, the Noon Halls and the tower's floors as its story went: here they are open from the start
-    for (const g of GATES) { for (const [x, y, z] of g.blocks) set(x, y, z, B.air); g.isOpen = true; }
+    // (all but the Gate of Ghosts, which waits for the Dragon King: openGate)
+    for (const g of GATES) { if (g.id === 'hell') continue; for (const [x, y, z] of g.blocks) set(x, y, z, B.air); g.isOpen = true; }
     // the original's models (palms, rocks, lamps, signs) stand on invisible posts; the models are not drawn here, so
     // the posts go too: no invisible walls to walk into, nothing unseen to land on and seem to stand in the air
     { const d = W.data, post = B.post; for (let i = 0; i < d.length; i++) if (d[i] === post) d[i] = 0; }
     this.mat = new THREE.MeshLambertMaterial({ map: t, vertexColors: true });
     const water = new THREE.Mesh(new THREE.PlaneGeometry(WX * 3, WZ * 3).translate(WX / 2, -WZ / 2, 0), new THREE.MeshPhongMaterial({ color: 0x2f7fd8, specular: 0x9fd8ff, shininess: 60, transparent: true, opacity: 0.78 }));
-    water.material.side = THREE.DoubleSide; water.rotation.x = -Math.PI / 2; water.position.y = SEA + 0.82; this.g.add(water);
+    water.material.side = THREE.DoubleSide; water.rotation.x = -Math.PI / 2; water.position.y = SEA + 0.82; this.g.add(water); this.water = water;
     // chests, home stones, the legends' shrines
     const chestG = new THREE.BoxGeometry(0.8, 0.6, 0.6), lidG = new THREE.BoxGeometry(0.84, 0.18, 0.64), wood = new THREE.MeshLambertMaterial({ color: 0x9a5a2a }), gold = new THREE.MeshLambertMaterial({ color: 0xffcc40, emissive: 0x402800 });
     this.chests = W.chests.map((c) => { const o = new THREE.Group(), b = new THREE.Mesh(chestG, wood), l = new THREE.Mesh(lidG, gold); b.position.y = 0.3; l.position.y = 0.66; o.add(b, l); o.position.set(...c.pos); o.visible = false; this.g.add(o); return { id: c.id, pos: V(...c.pos), o, climb: !!c.pk, tier: TIER[regionAt3(c.pos[0], c.pos[1], c.pos[2])], hard: !!(PARKOUR.find((p) => p.id === c.id) || {}).boots }; });
@@ -59,7 +67,8 @@ export class Field {
     this.vents = W.vents.map((v) => ({ pos: V(...v.pos), top: v.top }));
     const stone = new THREE.MeshLambertMaterial({ color: 0xd8e8ff, emissive: 0x204060 });
     this.homes = W.homes.map((h) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.5, 1.6, 6), stone); o.position.set(h.pos[0], h.pos[1] + 0.8, h.pos[2]); this.g.add(o); const rg = REGIONS[regionAt3(h.pos[0], h.pos[1], h.pos[2])]; return { id: h.id, pos: V(...h.pos), o, name: rg ? rg.name : ['', ''] }; });
-    this.legends = W.crystals.slice(0, 8).map((c, i) => ({ id: LEGENDS[i], pos: V(...c.pos), legend: true, tier: tierAt(c.pos[0], c.pos[2]) || 'temple' }));
+    this.legends = W.crystals.slice(0, 8).map((c, i) => ({ id: LEGENDS[i], pos: V(...c.pos), legend: true, tier: tierAt(c.pos[0], c.pos[2]) || 'temple' }))
+      .concat(KINGS.map((k) => ({ id: k.id, pos: V(...k.at), legend: true, tier: k.tier })));
     for (const L of this.legends) { L.o = this.sprite(L.id, 1.9); L.o.position.copy(L.pos); this.g.add(L.o); const ring = new THREE.Mesh(new THREE.RingGeometry(0.85, 1.05, 32), new THREE.MeshBasicMaterial({ color: 0xff7ac8, transparent: true, opacity: 0.6, side: THREE.DoubleSide, depthWrite: false })); ring.rotation.x = -Math.PI / 2; ring.position.copy(L.pos).add(V(0, 0.05, 0)); this.g.add(ring); L.ring = ring; }
     // two (or more) home stones in one region: each named with the side of the region it is on
     const DIRS = [['東', 'East'], ['東南', 'Southeast'], ['南', 'South'], ['西南', 'Southwest'], ['西', 'West'], ['西北', 'Northwest'], ['北', 'North'], ['東北', 'Northeast']];
@@ -97,6 +106,13 @@ export class Field {
     this.ready = true;
   }
   get pos() { return V(this.P.x, this.P.y, this.P.z); }
+  // a world gate let go (its blocks gone, the chunks round it built again)
+  openGate(id) {
+    const g = GATES.find((q) => q.id === id); if (!g || g.isOpen) return;
+    g.isOpen = true;
+    for (const [x, y, z] of g.blocks) { set(x, y, z, B.air); const k = Math.floor(x / CHUNK) + ',' + Math.floor(z / CHUNK), m = this.chunks.get(k); if (m) { this.g.remove(m); m.geometry.dispose(); this.chunks.delete(k); } }
+  }
+  get gateShut() { const g = GATES.find((q) => q.id === 'hell'); return !!g && !g.isOpen; }
   sprite(id, size) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex(this.art(id)), transparent: true, alphaTest: 0.08 })); sp.center.set(0.5, 0.02);
     // (about a block high, as the land's own scale)
@@ -113,9 +129,13 @@ export class Field {
       if (performance.now() - t0 > budget) break;
     }
     if (++this.sweep % 40 === 0) for (const [k, m] of this.chunks) { const [cx, cz] = m.userData.c; if (Math.hypot(cx - pcx, cz - pcz) > CR + 2) { this.g.remove(m); m.geometry.dispose(); this.chunks.delete(k); } }
-    // under water: a deep blue all round, the far side lost in it
-    const wet = this.under();
-    if (wet !== this.camWet || !this.st.scene.fog) { this.camWet = wet; this.st.scene.background = new THREE.Color(wet ? 0x1a4a8a : 0x9adcff); this.st.scene.fog = wet ? new THREE.Fog(0x1a4a8a, 2, 22) : new THREE.Fog(0x9adcff, view * 0.55, view * 0.95); }
+    // under water: a deep blue all round, the far side lost in it (darker still in the Dragon Trench); in the Underworld a
+    // red murk; set again whenever something else (a fight) has changed the sky
+    const wet = this.under(), look = wet ? (this.reg === 'trench' ? 'trench' : 'wet') : this.reg === 'hell' ? 'hell' : 'air';
+    if (look !== this.camWet || this.st.scene.fog !== this.fog) {
+      this.camWet = look; const [c, n, f] = { wet: [0x1a4a8a, 2, 22], trench: [0x08203f, 2, 16], hell: [0x2a0806, 6, 48], air: [0x9adcff, view * 0.55, view * 0.95] }[look];
+      this.st.scene.background = new THREE.Color(c); this.st.scene.fog = this.fog = new THREE.Fog(c, n, f);
+    }
   }
   // ---------------------------------------------------------------- the team
   // the leader's shadow on whatever is under it: where a jump will come down
@@ -244,12 +264,12 @@ export class Field {
       const bond = !rare && !boss && fromStart > 40 && Math.random() < 0.1;
       let lineup, id, stage = 9;
       // a pack of the land's kind with a leader in the middle
-      const led = (lid, lv, up) => { const f = foes(tier, 9); while (f.length < 6) f.push({ ...f[0], uid: -1 - f.length }); f.forEach((q) => { q.lv += up; q.boss = false; }); f[2] = { uid: -3, id: lid, lv, star: boss ? 1 : 0, boss: true }; return f; };
+      const led = (lid, lv, up) => { const f = foes(tier, 9); while (f.length < 6) f.push({ ...f[0], uid: -1 - f.length }); f.forEach((q) => { q.lv += up; q.boss = false; }); f[2] = { uid: -3, id: lid, lv, star: Math.min(RARITY[MON[lid].ra].stars, (Z.star || 0) + (boss ? 1 : 0)), boss: true }; return f; };
       if (rare) {   // a rare one: rarer than its land's kind, shining, with an escort
-        const ra = RARITIES[Math.min(4, Math.max(2, Math.floor(ti / 2) + 2 + (Math.random() < 0.2 ? 1 : 0)))], pool = MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : MONSTERS.filter((m) => m.ra === ra));
+        const ra = RARITIES[Math.min(4, Math.max(2, Math.floor(ti / 2) + 2 + (Math.random() < 0.2 ? 1 : 0)))], pool = folk(tier).filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : folk(tier).filter((m) => m.ra === ra));
         id = pick[Math.floor(Math.random() * pick.length)].id; lineup = led(id, Z.lv[1] + 2, 0);
       } else if (boss) {
-        const ra = RARITIES[Math.min(4, RARITIES.indexOf(Z.boss) + (Math.random() < 0.25 ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : MONSTERS.filter((m) => m.ra === ra));
+        const ra = RARITIES[Math.min(4, RARITIES.indexOf(Z.boss) + (Math.random() < 0.25 ? 1 : 0))], pool = folk(tier).filter((m) => m.ra === ra && Z.els.includes(m.el)), pick = (pool.length ? pool : folk(tier).filter((m) => m.ra === ra));
         id = pick[Math.floor(Math.random() * pick.length)].id; lineup = led(id, Z.lv[1] + 5 + Math.floor(Math.random() * 3), 2);
       } else {   // (the meadows: gentle by the first village, harder the farther out)
         const fromHome = this.start ? Math.hypot(x - this.start.x, z - this.start.z) : 99;
@@ -312,6 +332,8 @@ export class Field {
     document.body.classList.toggle('wet', this.inWater()); document.body.classList.toggle('underwater', this.under());
     const P = this.P, t = this.st.t, me = this.pos;
     const reg = regionAt3(P.x, P.y, P.z); if (reg !== this.reg) { this.reg = reg; cb.region(reg); }
+    // down in a cave below the sea's height (the Underworld, the abyss, the Noon Halls) the sea's surface is not drawn
+    this.water.visible = !(REGIONS[reg] && REGIONS[reg].cave && P.y < SEA + 6);
     // wild ones: some more when there are few, the far ones go
     if ((this.spawnT -= dt) <= 0) { this.spawnT = 0.6; if (this.wild.length < 16) this.spawnNear(cb.luck()); }
     if (this.cool > 0) this.cool -= dt;
@@ -337,6 +359,7 @@ export class Field {
     for (const pt of this.portals || []) { pt.disc.material.opacity = 0.4 + Math.sin(performance.now() / 330 + pt.pos.x) * 0.15; pt.disc.rotation.z += dt * 2; if (Math.hypot(pt.pos.x - P.x, pt.pos.z - P.z) < 0.9 && Math.abs(pt.pos.y - P.y) < 1.6) inside = pt; }
     if (inside && this.inPortal !== inside && cb.portal) cb.portal(inside); this.inPortal = inside;
     for (const h of this.homes) { h.o.rotation.y += dt; if (Math.hypot(h.pos.x - P.x, h.pos.z - P.z) < 1.6 && Math.abs(h.pos.y - P.y) < 2.5) cb.home(h); }
+    if (HELL.gate && this.gateShut && cb.sealed && Math.hypot(HELL.gate[0] - P.x, HELL.gate[2] - P.z) < 2.5 && Math.abs(HELL.gate[1] - P.y) < 3 && !(this.sealT > performance.now())) { this.sealT = performance.now() + 6000; cb.sealed(); }
     for (const L of this.legends) { L.o.visible = !cb.beaten(L.id); L.ring.visible = L.o.visible; L.o.position.y = L.pos.y + Math.sin(t * 2) * 0.12; if (L.o.visible && this.cool <= 0 && L.pos.distanceTo(me) < 2.2) { this.cool = 2.5; cb.legend(L); return; } }
   }
   // ---------------------------------------------------------------- the map: the whole land drawn small, with home stones, legends and you

@@ -11,9 +11,9 @@
 // The clock runs in fixed steps from a seed, so the same two teams and the same seed always fight the same fight:
 // two players in a duel each watch it on their own screen and agree on who won.
 import * as THREE from 'three';
-import { MON, ELEMENTS, vsElem, SKILLS, teamSynergy, synVal, COMBOS } from './data.js?v=29';
-import { stats } from './game.js?v=29';
-import { aiOf, defaultAI, RANGED } from './ai.js?v=29';
+import { MON, ELEMENTS, vsElem, SKILLS, teamSynergy, synVal, COMBOS } from './data.js?v=30';
+import { stats } from './game.js?v=30';
+import { aiOf, defaultAI, RANGED } from './ai.js?v=30';
 import { L } from './i18n.js';
 import { sfx } from './audio.js';
 
@@ -70,6 +70,9 @@ export async function fight(st, team, foes, ui, opt = {}) {
   }
   // potions from the bag (fights against the wild only): harder blows, a shield to start with
   if (opt.items) for (const u of A) { if (opt.items.atk) u.s.atk = Math.round(u.s.atk * (1 + opt.items.atk)); if (opt.items.shield) u.shield += Math.round(u.max * opt.items.shield); }
+  // the lands past the abyss: their folk are stronger than their numbers (opt.might: how many times harder they hit and
+  // how many times more health they have)
+  if (opt.might) for (const u of F) { u.s.atk = Math.round(u.s.atk * opt.might); u.max = u.hp = Math.round(u.max * opt.might); }
   st.clearMons();
   // the start: each side in its own half, shooters further back
   const show = (u) => { u.dp.set(u.pos.x * flip, 0, u.pos.z); };

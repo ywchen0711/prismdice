@@ -32,10 +32,10 @@
 </div>
 <script>
 // the version this page is; an older copy kept by the browser (or a home-screen app) fetches the newest and reloads
-window.PD_VER = 29;
+window.PD_VER = 30;
 fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.text()).then((v) => { v = parseInt(v, 10); if (v > window.PD_VER && !sessionStorage.getItem('pd-reload-' + v)) { sessionStorage.setItem('pd-reload-' + v, '1'); location.replace(location.pathname + '?v=' + v); } }).catch(() => {});
 </script>
-<script type="module" src="js/main.js?v=29"></script>
+<script type="module" src="js/main.js?v=30"></script>
 <script src="/hub.js" defer></script>
 </body>
 </html>

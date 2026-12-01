@@ -1,6 +1,6 @@
-// The rules as tables: the eight elements and which beats which, the five rarities, the five dice, the eight lands.
+// The rules as tables: the eight elements and which beats which, the five rarities, the five dice, the ten lands.
 import { bilingual } from './i18n.js';
-import { MONSTERS } from './monsters.js?v=29';
+import { MONSTERS } from './monsters.js?v=30';
 
 export const ELEMENTS = bilingual({
   fire: { name: ['火', 'Fire'], color: '#ff7a3c', icon: '🔥', strong: ['grass', 'ice'], weak: ['water', 'earth'] },
@@ -53,6 +53,16 @@ export const ZONES = bilingual({
     lv: [54, 66], pay: 9500, els: ['light', 'bolt', 'fire', 'water'], ra: [0, 0, 45, 48, 7], boss: 'UR', ground: [0xf4f0e0, 0xc8c0a8], sky: 0xffe6b0, deco: 'pillar', music: 'temple' },
   abyss: { name: ['幽冥深淵', 'Netherdeep'], desc: ['世界最深處的黑暗，只有最強的馴獸師能活著回來。', 'The darkest depth of the world. Only the strongest come back.'],
     lv: [64, 78], pay: 24000, els: ['dark', 'ice', 'earth', 'fire', 'light'], ra: [0, 0, 20, 62, 18], boss: 'UR', ground: [0x2a2038, 0x16101e], sky: 0x140c20, deco: 'abyss', music: 'abyss' },
+  // the two lands past the abyss keep folk of their own (folk: the numbers of the monsters that live there and nowhere
+  // else); their foes come with stars (star), are stronger than their numbers (might: times the attack and the health)
+  // and in the hells always come eight at a time (pack); their kings stand king levels above the land's top (eight
+  // elsewhere). Weighed by fighting thousands of battles with the best six UR at level 70: in the deep sea they win
+  // about two in five at two stars and two in three at five; in the hells two stars win almost never and five stars
+  // about three in ten, and only the potions with the Rally Horn's seventh monster bring that to about one in two
+  deepsea: { name: ['深海龍宮', 'Dragon Palace Deep'], desc: ['東方之海深處的海溝，東海龍王的宮殿沉睡在海底。', 'A trench deep under the Eastern Sea, where the Dragon King\'s palace sleeps on the sea floor.'],
+    lv: [80, 92], pay: 52000, els: ['water', 'dark', 'bolt', 'ice', 'light'], ra: [0, 0, 15, 55, 30], star: 2, might: 3, king: 28, boss: 'UR', folk: [301, 350], ground: [0x2a6a8a, 0x173a5a], sky: 0x0a2448, deco: 'kelp', music: 'cave' },
+  inferno: { name: ['十八層地獄', 'The Eighteen Hells'], desc: ['熔岩峰底下的地府，閻羅王在最深處審判。鬼門關要打倒東海龍王才會打開。', 'The underworld beneath Emberpeak, where King Yama judges at the bottom. The Gate of Ghosts opens once the Dragon King is beaten.'],
+    lv: [100, 115], pay: 125000, els: ['fire', 'dark', 'earth', 'ice', 'bolt'], ra: [0, 0, 0, 45, 55], star: 5, might: 4.4, pack: 8, king: 38, boss: 'UR', folk: [351, 400], ground: [0x4a1a16, 0x220a0a], sky: 0x2a0806, deco: 'hell', music: 'boss2' },
 }, ['name', 'desc']);
 export const ZONE_IDS = Object.keys(ZONES);
 export const STAGES = 10;   // (each land: ten fights, the tenth its master; beating it opens the next land)
@@ -61,6 +71,10 @@ bilingual(Object.fromEntries(MONSTERS.map((m) => [m.id, m])), ['name']);
 export const MON = Object.fromEntries(MONSTERS.map((m) => [m.id, m]));
 export { MONSTERS };
 export const byRarity = (ra) => MONSTERS.filter((m) => m.ra === ra);
+// who lives in a land: a land with folk of its own only them, every other land the monsters that belong to no land
+for (const m of MONSTERS) m.land = ZONE_IDS.find((z) => ZONES[z].folk && m.no >= ZONES[z].folk[0] && m.no <= ZONES[z].folk[1]) || null;
+const FOLK = Object.fromEntries(ZONE_IDS.map((z) => [z, MONSTERS.filter((m) => m.land === (ZONES[z].folk ? z : null))]));
+export const folk = (zone) => FOLK[zone] || FOLK.meadow;
 // a monster's picture (the chosen painting)
 export const art = (id) => `assets/mon/${id}.png`;
 
@@ -98,6 +112,9 @@ const THEME = {
   rocktortoise: 'guard', glaciturtle: 'guard', tidetortoise: 'guard', blacktortoise: 'bulwark', baxia: 'bulwark', grovetortoise: 'bulwark', mountainbear: 'guard',
   templecat: 'money', crackerpig: 'money', teapotkin: 'study', radiokid: 'study', mimic: 'treasure', sandcastle: 'treasure', lanternfox: 'luck', fireflykid: 'luck', tanuki: 'luck',
   treantling: 'regen', mosslug: 'regen', mirrorbit: 'counter', crabknight: 'guard', terracotta: 'bulwark', golemite: 'guard', brazierbear: 'rally', thunderbull: 'first', reaperling: 'crit', jiangshi: 'revive',
+  aoguang: 'money', pearlqueen: 'money', sanddollar: 'money', joss: 'money', glowkrill: 'luck', shen: 'luck', jingwei: 'luck', anglerking: 'treasure', pearlnaut: 'treasure', diting: 'study',
+  giantcrab: 'guard', reefturtle: 'bulwark', xuangui: 'bulwark', oxhead: 'guard', stonegaoler: 'bulwark', lionfish: 'thorns', urchinball: 'thorns', swordhill: 'thorns', paperhorse: 'haste', horseface: 'first',
+  vampsquid: 'drain', megalodon: 'pierce', kraken: 'double', hellhound: 'double', cerberpup: 'double', niejing: 'counter', xingtian: 'revive', bonedragon: 'revive', yama: 'crit', zhurong: 'rally',
   batling: 'drain', shadowdrake: 'drain', dreamtapir: 'drain', nightwolf: 'double', ninefire: 'double', whitetiger: 'pierce', qiongqi: 'pierce', taowu: 'crit', hundun: 'revive', abyssdragon: 'revive', torchdragon: 'crit', phoenette: 'revive', vermilion: 'revive', icephoenix: 'revive', thunderphoenix: 'revive',
 };
 const FIGHT = ['crit', 'first', 'regen', 'counter', 'dodge', 'thorns', 'revive', 'double', 'pierce', 'guard', 'drain', 'rally', 'bulwark', 'haste', 'luck', 'money', 'study', 'treasure'];

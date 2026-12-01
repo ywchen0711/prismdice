@@ -1,7 +1,8 @@
-# 晶骰萌獸 Prismdice: the 300 monsters. Each: id, Chinese name, English name, element, rarity, what it looks like (for
+# 晶骰萌獸 Prismdice: the 400 monsters. Each: id, Chinese name, English name, element, rarity, what it looks like (for
 # the painter; English tags, the creature first). The first 200: eight elements of 25 each (10 N, 7 R, 4 SR, 3 SSR, 1 UR), the
 # rarest the beasts of the old classics (金烏, 玄武, 麒麟, 貔貅, 燭龍...) drawn small and round;
-# the second hundred: twelve or thirteen more of each element, mostly plain ones (6 N, 3-4 R, 2 SR, 1 SSR).
+# the second hundred: twelve or thirteen more of each element, mostly plain ones (6 N, 3-4 R, 2 SR, 1 SSR);
+# the third hundred: the folk of the two lands past the abyss, fifty of the deep sea and fifty of the hells, most of them rare.
 #   python tools/roster.py   -> js/monsters.js (names, elements, rarities, stats)
 E = ['fire', 'water', 'grass', 'bolt', 'ice', 'earth', 'light', 'dark']
 R = ['N', 'R', 'SR', 'SSR', 'UR']
@@ -323,9 +324,113 @@ M = [
  ('nekomata', '貓又', 'Nekomata', 'dark', 'SR', 'two-tailed black cat demon with purple ghost flames'),
  ('reaperling', '死神寶', 'Reaperling', 'dark', 'SR', 'tiny hooded reaper creature holding a small scythe'),
  ('jiuying', '九嬰', 'Jiuying', 'dark', 'SSR', 'nine-headed serpent hatchling, purple scales, mythical'),
+ # ================================================================ the deep sea (no. 301-350): the folk of the Dragon
+ # Palace Deep under the Eastern Sea; water, dark, bolt, ice and light (8 N, 12 R, 14 SR, 11 SSR, 5 UR)
+ ('glowkrill', '螢光磷蝦', 'Glowkrill', 'light', 'N', 'tiny glowing krill shrimp with pale blue bioluminescent dots'),
+ ('bubbleclam', '泡泡蛤', 'Bubbleclam', 'water', 'N', 'small round blue clam blowing a stream of bubbles'),
+ ('urchinball', '海膽球', 'Urchinball', 'dark', 'N', 'round purple sea urchin creature with soft spines and tiny eyes'),
+ ('ghostshrimp', '玻璃蝦', 'Ghostshrimp', 'ice', 'N', 'translucent glass shrimp with a see-through icy blue body'),
+ ('lanternling', '燈籠魚', 'Lanternling', 'bolt', 'N', 'small anglerfish fry with a glowing yellow lure bulb on its head'),
+ ('sanddollar', '海錢幣', 'Sanddollar', 'water', 'N', 'round sand dollar creature with a flower pattern and tiny legs'),
+ ('nudibrie', '海蛞蝓', 'Nudibrie', 'water', 'N', 'nudibranch sea slug with frilly orange and purple gills'),
+ ('seacucum', '海參寶', 'Seacucum', 'dark', 'N', 'chubby dark brown sea cucumber with soft bumps, sleepy face'),
+ ('hammerpup', '雙髻鯊寶', 'Hammerpup', 'water', 'R', 'baby hammerhead shark, grey blue, wide flat head'),
+ ('swordfry', '劍魚仔', 'Swordfry', 'water', 'R', 'small silver blue swordfish with a long pointed bill'),
+ ('torpedoray', '電鰩', 'Torpedoray', 'bolt', 'R', 'round electric ray with yellow sparks on its flat body'),
+ ('moraywisp', '海鱔', 'Moraywisp', 'dark', 'R', 'spotted moray eel peeking out of a rock, toothy grin'),
+ ('mantishrimp', '螳螂蝦', 'Mantishrimp', 'bolt', 'R', 'rainbow mantis shrimp with big punching claws'),
+ ('icecod', '冰魚', 'Icecod', 'ice', 'R', 'pale icefish with transparent fins and frosty scales'),
+ ('pearlnaut', '鸚鵡螺', 'Pearlnaut', 'light', 'R', 'nautilus with a pearly striped spiral shell and little tentacles'),
+ ('dumbooct', '小飛象章魚', 'Dumbooct', 'water', 'R', 'pink dumbo octopus with ear-like fins, floating'),
+ ('seaangel', '海天使', 'Seaangel', 'light', 'R', 'translucent sea angel clione with little wing flaps and a glowing heart'),
+ ('blobfish', '水滴魚', 'Blobfish', 'dark', 'R', 'droopy pink blobfish with a big sad nose'),
+ ('crystalsquid', '冰晶魷', 'Crystalsquid', 'ice', 'R', 'glass squid with an icy crystal body and glowing eyes'),
+ ('reefturtle', '玳瑁', 'Reefturtle', 'water', 'R', 'hawksbill sea turtle with a patterned amber shell'),
+ ('anglerking', '鮟鱇王', 'Anglerking', 'dark', 'SR', 'big dark anglerfish with sharp teeth and a glowing lantern lure'),
+ ('giantcrab', '巨螯蟹', 'Giantcrab', 'water', 'SR', 'huge red king crab with enormous claws and a spiky shell'),
+ ('oarfish', '皇帶魚', 'Oarfish', 'light', 'SR', 'long silver oarfish with a red crest fin and a ribbon body'),
+ ('sirenseal', '海妖海豹', 'Sirenseal', 'water', 'SR', 'white seal with flowing fin hair and a pearl necklace'),
+ ('voltmoray', '雷鰻王', 'Voltmoray', 'bolt', 'SR', 'big electric eel crackling with blue lightning'),
+ ('frostorca', '冰虎鯨', 'Frostorca', 'ice', 'SR', 'baby orca with icy blue patterns and frost on its fins'),
+ ('vampsquid', '吸血鬼魷', 'Vampsquid', 'dark', 'SR', 'vampire squid with a dark red cloak web and glowing blue eyes'),
+ ('coralgolem', '珊瑚魔像', 'Coralgolem', 'water', 'SR', 'golem made of pink coral and seashells'),
+ ('lionfish', '獅子魚', 'Lionfish', 'dark', 'SR', 'striped red and white lionfish with fanned venomous spines'),
+ ('pearlqueen', '珍珠蚌后', 'Pearlqueen', 'light', 'SR', 'giant clam with a glowing pearl crown, regal'),
+ ('stormmanta', '雷魟', 'Stormmanta', 'bolt', 'SR', 'large manta ray with thunder cloud patterns and sparks'),
+ ('frostjelly', '冰晶水母', 'Frostjelly', 'ice', 'SR', 'big crystal jellyfish with frozen tentacles like icicles'),
+ ('inkwitch', '墨魚巫', 'Inkwitch', 'dark', 'SR', 'cuttlefish wearing a tiny witch hat, ink swirling round it'),
+ ('whaleshark', '鯨鯊', 'Whaleshark', 'water', 'SR', 'gentle whale shark, blue with white spots'),
+ ('kraken', '克拉肯', 'Kraken', 'dark', 'SSR', 'giant purple kraken octopus with huge curling tentacles, mythical'),
+ ('megalodon', '巨齒鯊', 'Megalodon', 'water', 'SSR', 'giant prehistoric shark with jagged teeth and scars'),
+ ('seaserpent', '大海蛇', 'Sea Serpent', 'water', 'SSR', 'long blue sea serpent with a fin crest, coiled'),
+ ('thunderwhale', '雷鯨', 'Thunderwhale', 'bolt', 'SSR', 'whale with lightning streaks spouting a thunder cloud'),
+ ('xuangui', '旋龜', 'Xuangui', 'water', 'SSR', 'turtle with a bird head and a snake tail, dark shell, mythical'),
+ ('wenyao', '文鰩魚', 'Wenyao', 'light', 'SSR', 'flying fish with white bird wings, glowing, mythical'),
+ ('jingwei', '精衛', 'Jingwei', 'light', 'SSR', 'small bird with a white beak and red feet carrying a pebble over waves, mythical'),
+ ('hadalwyrm', '深淵海龍', 'Hadalwyrm', 'dark', 'SSR', 'pale deep sea dragon with glowing eyes and ghostly fins'),
+ ('rimeserpent', '霜鱗蛟', 'Rimeserpent', 'ice', 'SSR', 'white water dragon with frost scales and crystal horns'),
+ ('stormnautilus', '雷鸚鵡螺', 'Stormnautilus', 'bolt', 'SSR', 'ancient giant nautilus with a spiral shell crackling with lightning'),
+ ('auroraray', '極光魟', 'Auroraray', 'ice', 'SSR', 'huge manta ray shimmering with aurora colours and frost'),
+ ('aoguang', '東海龍王', 'Dragon King Aoguang', 'water', 'UR', 'blue dragon king of the east sea with a crown and a shining pearl, divine'),
+ ('yuqiang', '禺彊', 'Yuqiang', 'ice', 'UR', 'great black bird god of the north sea with two serpents at its feet, frost, divine'),
+ ('bashe', '巴蛇', 'Bashe', 'dark', 'UR', 'giant black serpent with violet scales and a huge round belly, coiled, mythical'),
+ ('yinglong', '應龍', 'Yinglong', 'bolt', 'UR', 'winged golden dragon summoning storm clouds and rain, divine'),
+ ('shen', '蜃', 'Shen', 'light', 'UR', 'giant clam dragon breathing a mirage palace of light, mythical'),
+ # ================================================================ the hells (no. 351-400): the folk of the Eighteen
+ # Hells far under the volcano; fire, dark, earth, ice and bolt (8 N, 12 R, 14 SR, 11 SSR, 5 UR)
+ ('skullkin', '骷髏丸', 'Skullkin', 'dark', 'N', 'small round skull creature with a cracked bone crown and purple eyes'),
+ ('paperhorse', '紙紮馬', 'Paperhorse', 'fire', 'N', 'paper effigy horse creature, red and white paper with burning edges'),
+ ('joss', '冥紙精', 'Joss', 'fire', 'N', 'folded joss paper money spirit with a gold foil square, smouldering'),
+ ('ashbat', '灰燼蝠', 'Ashbat', 'fire', 'N', 'grey ash bat with ember eyes and singed wings'),
+ ('bonecrab', '白骨蟹', 'Bonecrab', 'earth', 'N', 'crab made of bleached white bones'),
+ ('chainsprite', '鎖鏈精', 'Chainsprite', 'dark', 'N', 'floating iron chain ball creature with a shackle mouth'),
+ ('coldwisp', '寒魂', 'Coldwisp', 'ice', 'N', 'pale blue frozen soul wisp shivering, frosty breath'),
+ ('jolttoad', '雷蟾', 'Jolttoad', 'bolt', 'N', 'dark toad with crackling purple lightning warts'),
+ ('hellhound', '地獄犬', 'Hellhound', 'fire', 'R', 'black hound pup with burning red eyes and a flame collar'),
+ ('chimei', '魑魅', 'Chimei', 'dark', 'R', 'shadowy goblin spirit creature with glowing eyes and long claws'),
+ ('wangliang', '魍魎', 'Wangliang', 'dark', 'R', 'small dark water imp creature with red eyes and long ears, mischievous'),
+ ('cauldronimp', '油鍋鬼', 'Cauldronimp', 'fire', 'R', 'imp sitting in a bubbling oil cauldron with flames under the pot'),
+ ('swordhill', '刀山獸', 'Swordhill', 'earth', 'R', 'hedgehog creature covered in a hill of sharp swords'),
+ ('icepillory', '寒冰鬼', 'Icepillory', 'ice', 'R', 'ghost frozen inside a block of ice, only its eyes peeking'),
+ ('leichui', '雷錘鬼', 'Leichui', 'bolt', 'R', 'small horned demon holding a thunder hammer, sparks'),
+ ('helllotus', '業火蓮', 'Helllotus', 'fire', 'R', 'burning black lotus flower creature with ember petals'),
+ ('bonevulture', '骨鷲', 'Bonevulture', 'dark', 'R', 'skeletal vulture with ragged black feathers'),
+ ('obsidianpup', '黑曜犬', 'Obsidianpup', 'earth', 'R', 'dog made of black obsidian glass with glowing lava cracks'),
+ ('rimeskull', '霜骷髏', 'Rimeskull', 'ice', 'R', 'skull wreathed in blue frost fire with icy horns'),
+ ('voltwraith', '雷魂', 'Voltwraith', 'bolt', 'R', 'ghost of lightning, a jagged yellow and purple sheet with sparks'),
+ ('oxhead', '牛頭', 'Ox-Head', 'earth', 'SR', 'ox-headed hell guard creature holding a steel trident, muscular'),
+ ('horseface', '馬面', 'Horse-Face', 'dark', 'SR', 'horse-faced hell guard creature swinging a chain whip'),
+ ('baiwuchang', '白無常', 'White Wraith', 'ice', 'SR', 'pale ghost in a white robe with a tall white hat and a long red tongue'),
+ ('heiwuchang', '黑無常', 'Black Wraith', 'dark', 'SR', 'dark ghost in a black robe with a tall black hat, holding shackles'),
+ ('yaksha', '夜叉', 'Yaksha', 'dark', 'SR', 'blue-skinned fanged demon creature with wild white hair'),
+ ('lavawyrm', '熔岩蟲', 'Lavawyrm', 'fire', 'SR', 'giant lava worm with a glowing magma body and rock plates'),
+ ('cerberpup', '三頭犬', 'Cerberpup', 'fire', 'SR', 'three-headed black puppy with fiery manes'),
+ ('bonedragon', '骨龍', 'Bonedragon', 'dark', 'SR', 'dragon skeleton with purple soul fire'),
+ ('stonegaoler', '石獄卒', 'Stonegaoler', 'earth', 'SR', 'stone golem jailer with a giant key and iron bars on its chest'),
+ ('glacierghast', '冰獄魔', 'Glacierghast', 'ice', 'SR', 'frost demon with icicle horns and blue cracked skin'),
+ ('thunderoni', '雷鬼', 'Thunder Oni', 'bolt', 'SR', 'red oni demon with a ring of lightning drums on its back'),
+ ('mengposoup', '孟婆湯精', 'Lethe Brew', 'dark', 'SR', 'steaming soup bowl spirit with sleepy forgetful eyes and purple steam'),
+ ('cinderspider', '業火蛛', 'Cinderspider', 'fire', 'SR', 'big black spider with molten orange legs and an ember web'),
+ ('niejing', '孽鏡', 'Karma Mirror', 'bolt', 'SR', 'ornate bronze mirror creature crackling with lightning, a glowing eye in the glass'),
+ ('asura', '修羅', 'Asura', 'fire', 'SSR', 'red six-armed fire demon creature with three faces, fierce'),
+ ('rakshasa', '羅剎', 'Rakshasa', 'dark', 'SSR', 'fanged tiger demon in dark armour with flaming hair'),
+ ('xingtian', '刑天', 'Xingtian', 'earth', 'SSR', 'headless giant warrior with eyes on its chest, axe and shield, mythical'),
+ ('hanba', '旱魃', 'Hanba', 'fire', 'SSR', 'drought demon creature with a blazing heat aura and dry cracked skin, mythical'),
+ ('helldragon', '業火龍', 'Hellfire Dragon', 'fire', 'SSR', 'black dragon wreathed in crimson hellfire'),
+ ('glacialreaper', '冰獄死神', 'Frost Reaper', 'ice', 'SSR', 'hooded reaper with an ice scythe and a frozen cloak'),
+ ('leifa', '雷罰獸', 'Thunder Warden', 'bolt', 'SSR', 'armoured lion beast with a halo of thunder chains, stern'),
+ ('gudiao', '蠱雕', 'Gudiao', 'dark', 'SSR', 'horned eagle beast with dark feathers, mythical'),
+ ('zhen', '鴆', 'Zhen', 'dark', 'SSR', 'violet poison bird with a long neck and glowing toxic plumes, mythical'),
+ ('leiyu', '雷獄蛟', 'Thunderjail Wyrm', 'bolt', 'SSR', 'dark serpent dragon bound in crackling thunder chains'),
+ ('diting', '諦聽', 'Diting', 'earth', 'SSR', 'white beast with a tiger head, single horn, dog ears and dragon scales, listening, divine'),
+ ('yama', '閻羅王', 'King Yama', 'dark', 'UR', 'king of hell creature with a judge crown and red robe holding a ledger brush, stern'),
+ ('zhurong', '祝融', 'Zhurong', 'fire', 'UR', 'fire god beast riding two red dragons with a blazing crown, divine'),
+ ('xuanming', '玄冥', 'Xuanming', 'ice', 'UR', 'black frost serpent god with an ice crown and freezing mist, divine'),
+ ('chiyou', '蚩尤', 'Chiyou', 'earth', 'UR', 'bull-horned war god beast in bronze armour with many weapons, mythical'),
+ ('leiting', '雷霆判官', 'Thunder Judge', 'bolt', 'UR', 'stern horned judge beast wreathed in thunder holding a verdict tablet, divine'),
 ]
-assert len(M) == 300, len(M)
-assert len({m[0] for m in M}) == 300
+assert len(M) == 400, len(M)
+assert len({m[0] for m in M}) == 400
 if __name__ == '__main__':
     import json, os, random
     from collections import Counter
@@ -340,5 +445,5 @@ if __name__ == '__main__':
         out.append({'id': mid, 'no': i + 1, 'name': [zh, en], 'el': el, 'ra': ra, 'hp': round(hp * 10), 'atk': round(atk * 2.4), 'def': round(df * 1.6), 'spd': round(spd * 1.5)})
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     open(os.path.join(root, 'js', 'monsters.js'), 'w', encoding='utf-8').write(
-        '// the 300 monsters (made by tools/roster.py): no., name [zh, en], element, rarity, base stats\nexport const MONSTERS = ' + json.dumps(out, ensure_ascii=False) + ';\n')
+        '// the 400 monsters (made by tools/roster.py): no., name [zh, en], element, rarity, base stats\nexport const MONSTERS = ' + json.dumps(out, ensure_ascii=False) + ';\n')
     print('ok', len(out))

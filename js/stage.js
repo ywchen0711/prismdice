@@ -1,8 +1,8 @@
 // The little world everything happens on: an island of blocks for each land (grass and dirt, mushrooms, coral, lava,
-// ice, crystals, temple pillars, the abyss), the monsters standing on it as their paintings (bobbing as they breathe,
+// ice, crystals, temple pillars, the abyss, kelp on the deep sea floor, the hells' bones and fire), the monsters standing on it as their paintings (bobbing as they breathe,
 // lunging to strike, flinching, fainting), bursts of each element, and the dice that tumble onto it.
 import * as THREE from 'three';
-import { ZONES, MON, ELEMENTS, art } from './data.js?v=29';
+import { ZONES, MON, ELEMENTS, art } from './data.js?v=30';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ease = (k) => k * k * (3 - 2 * k);
@@ -31,7 +31,7 @@ export class Stage {
     if (this.zid === zid) return; this.zid = zid;
     const Z = ZONES[zid], G = this.land; for (const o of [...G.children]) G.remove(o);
     this.scene.background = new THREE.Color(Z.sky); this.scene.fog = new THREE.Fog(Z.sky, 45, 110);
-    const dark = zid === 'mine' || zid === 'abyss'; this.hemi.intensity = dark ? 0.9 : 1.25; this.sun.intensity = dark ? 0.9 : 1.7;
+    const dark = zid === 'mine' || zid === 'abyss' || zid === 'deepsea' || zid === 'inferno'; this.hemi.intensity = dark ? 0.9 : 1.25; this.sun.intensity = dark ? 0.9 : 1.7;
     const r = rnd(zid.length * 977 + zid.charCodeAt(0)), box = new THREE.BoxGeometry(1, 1, 1);
     const top = new THREE.MeshLambertMaterial({ color: Z.ground[0] }), side = new THREE.MeshLambertMaterial({ color: Z.ground[1] });
     const W = 26, D = 17, cells = [];
@@ -50,7 +50,7 @@ export class Stage {
     put((rr) => DECO[Z.deco](rr), 14); put((rr) => DECO.small(rr, Z), 18);
     // motes in the air
     const pg = new THREE.BufferGeometry(), pp = []; for (let i = 0; i < 120; i++) pp.push((r() - 0.5) * 28, r() * 9, (r() - 0.5) * 20);
-    pg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: dark ? 0xc8a0ff : 0xffffff, size: 0.08, transparent: true, opacity: 0.7 })); pts.userData.drift = true; G.add(pts);
+    pg.setAttribute('position', new THREE.Float32BufferAttribute(pp, 3)); const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: zid === 'inferno' ? 0xff8a3c : zid === 'deepsea' ? 0x9ae8ff : dark ? 0xc8a0ff : 0xffffff, size: 0.08, transparent: true, opacity: 0.7 })); pts.userData.drift = true; G.add(pts);
   }
   // ---------------------------------------------------------------- monsters
   clearMons() { for (const m of this.mons) { this.scene.remove(m.g); } this.mons = []; }
@@ -139,6 +139,13 @@ export const DECO = {
   crystal: (r) => { const g = new THREE.Group(), c = [0xb07cff, 0x7ad0ff, 0xff7ad0][Math.floor(r() * 3)]; for (let i = 0; i < 3; i++) { const b = blk(g, 0.35, 0.8 + r() * 1.6, 0.35, (r() - 0.5) * 0.7, 0, (r() - 0.5) * 0.7, L(c, { emissive: new THREE.Color(c).multiplyScalar(0.45) })); b.rotation.set((r() - 0.5) * 0.5, r() * 3, (r() - 0.5) * 0.5); } return g; },
   pillar: (r) => { const g = new THREE.Group(), h = 2 + r() * 2.5; blk(g, 1, 0.3, 1, 0, 0, 0, L(0xe8e0c8)); blk(g, 0.6, h, 0.6, 0, 0.3, 0, L(0xf8f4e8)); if (r() < 0.6) blk(g, 1, 0.3, 1, 0, h + 0.3, 0, L(0xe8c860)); return g; },
   abyss: (r) => { const g = new THREE.Group(); const h = 0.8 + r() * 2.4; blk(g, 0.8, h, 0.8, 0, 0, 0, L(0x2a2038)); if (r() < 0.6) { const b = blk(g, 0.3, 0.3, 0.3, 0, h + 0.4, 0, L(0xb07cff, { emissive: 0x7040c0 })); b.rotation.set(0.6, 0.6, 0); } return g; },
+  // the deep sea floor: tall kelp swaying in green ribbons, now and then a glowing pearl in an open clam
+  kelp: (r) => { const g = new THREE.Group(); if (r() < 0.75) { for (let i = 0; i < 3; i++) { const h = 1.2 + r() * 2.6, b = blk(g, 0.18, h, 0.18, (r() - 0.5) * 0.8, 0, (r() - 0.5) * 0.8, L([0x2a8a5a, 0x3aa86a, 0x5a9a3a][Math.floor(r() * 3)])); b.rotation.z = (r() - 0.5) * 0.3; } }
+    else { blk(g, 0.9, 0.2, 0.9, 0, 0, 0, L(0x6a7aa0)); blk(g, 0.9, 0.12, 0.3, 0, 0.5, -0.35, L(0x6a7aa0)).rotation.x = -0.9; blk(g, 0.28, 0.28, 0.28, 0, 0.2, 0, L(0xf4f0ff, { emissive: 0x6a8aff })); } return g; },
+  // the hells: posts of black stone with fire on top, heaps of bones, iron swords standing in the ground
+  hell: (r) => { const g = new THREE.Group(), k = r(); if (k < 0.4) { const h = 0.8 + r() * 1.8; blk(g, 0.7, h, 0.7, 0, 0, 0, L(0x2a1a1a)); blk(g, 0.4, 0.35, 0.4, 0, h, 0, L(0xff5a1a, { emissive: 0xff3a00 })); }
+    else if (k < 0.7) { for (let i = 0; i < 4; i++) blk(g, 0.5, 0.12, 0.12, (r() - 0.5) * 0.7, i * 0.1, (r() - 0.5) * 0.7, L(0xe8e0d0)).rotation.y = r() * 3; blk(g, 0.32, 0.3, 0.3, 0, 0.35, 0, L(0xf0e8d8)); }
+    else { for (let i = 0; i < 3; i++) { const b = blk(g, 0.08, 1 + r() * 0.8, 0.22, (r() - 0.5) * 0.9, 0, (r() - 0.5) * 0.9, L(0x9aa0b0)); b.rotation.z = (r() - 0.5) * 0.4; } } return g; },
   small: (r, Z) => { const g = new THREE.Group(); const k = r(); if (k < 0.4) blk(g, 0.35, 0.25, 0.35, 0, 0, 0, L(0x9a9aa8)); else if (k < 0.75) { for (let i = 0; i < 3; i++) blk(g, 0.06, 0.25 + r() * 0.2, 0.06, (r() - 0.5) * 0.4, 0, (r() - 0.5) * 0.4, L(new THREE.Color(Z.ground[0]).offsetHSL(0, 0, 0.08))); } else { blk(g, 0.06, 0.3, 0.06, 0, 0, 0, L(0x4a9a4a)); blk(g, 0.18, 0.12, 0.18, 0, 0.3, 0, L([0xff6a8a, 0xffe060, 0xffffff, 0x8ab0ff][Math.floor(r() * 4)])); } return g; },
 };
 

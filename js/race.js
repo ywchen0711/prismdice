@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { L } from './i18n.js';
 import { sfx, jingle } from './audio.js';
-import { MON, MONSTERS, art } from './data.js?v=29';
-import { S, save } from './game.js?v=29';
+import { MON, MONSTERS, art } from './data.js?v=30';
+import { S, save } from './game.js?v=30';
 
 const TW = 6, HALF = TW / 2, LEN = 720, GAP = 10;
 // how hard the computer is: which monsters it brings, how often it picks the better gate and dodges, the prize
