@@ -4,16 +4,16 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal, folk } from './data.js?v=30';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=30';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM } from './game.js?v=30';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=30';
-import { REGIONS, regionAt3 } from './pw/world.js?v=30';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal, folk } from './data.js?v=31';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=31';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM, capOf } from './game.js?v=31';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=31';
+import { REGIONS, regionAt3 } from './pw/world.js?v=31';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=30';
-import { fight, REACT, MARK_ICON } from './battle.js?v=30';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=30';
-import { openRace } from './race.js?v=30';
+import { Stage, Die } from './stage.js?v=31';
+import { fight, REACT, MARK_ICON } from './battle.js?v=31';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=31';
+import { openRace } from './race.js?v=31';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -41,7 +41,8 @@ function cleanTeam(t) {
   return t.slice(0, TEAM).filter((m) => m && MON[m.id]).map((m, i) => {
     const ra = MON[m.id].ra, ai = {};
     for (const [k, O] of Object.entries(OPTS)) if (m.ai && Object.keys(O.opts).includes(String(m.ai[k]))) ai[k] = k === 'retreat' ? +m.ai[k] : m.ai[k];
-    return { uid: -1 - i, id: m.id, lv: Math.max(1, Math.min(RARITY[ra].cap, m.lv | 0)), star: Math.max(0, Math.min(RARITY[ra].stars, m.star | 0)), ai };
+    const star = Math.max(0, Math.min(RARITY[ra].stars, m.star | 0));
+    return { uid: -1 - i, id: m.id, lv: Math.max(1, Math.min(capOf({ id: m.id, star }), m.lv | 0)), star, ai };
   });
 }
 let duel = null;   // (a challenge I sent, waiting for its answer)
@@ -206,14 +207,14 @@ function openChest(c) {
   if (c.climb) {
     const n = Math.round(Z.pay * 18 * (c.hard ? 2 : 1) * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; jingle('crystal');
     const got = [{ coins: n }];
-    if (Math.random() < 0.5) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + 2 + (c.hard ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)], r = gain(B.id, Math.max(1, Z.lv[1])); got.push({ mon: B.id, note: r.kind === 'star' ? L('升星！', 'Star up!') : r.kind === 'coins' ? L('已滿星，換成金幣', 'Max stars: coins') : L('新夥伴！', 'New friend!') }); }
+    if (Math.random() < 0.5) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + 2 + (c.hard ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)], r = gain(B.id, Math.max(1, Z.lv[1])); got.push({ mon: B.id, note: r.kind === 'star' ? L('升星！等級上限 +5', 'Star up! Level cap +5') : r.kind === 'coins' ? L('已滿星，換成金幣', 'Max stars: coins') : L('新夥伴！', 'New friend!') }); }
     else { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + 1 + (c.hard ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; got.push({ die: d }); }
     save(); loot(got, L('🏆 登頂寶箱！', '🏆 Summit chest!')); return;
   }
   // a chest up high holds more
   const high = 1 + Math.max(0, c.pos.y - 12) / 10;
   if (k < 0.18) { const ra = RARITIES[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.3 + teamBonus('luck') ? 1 : 0))], pool = MONSTERS.filter((m) => m.ra === ra), B = pool[Math.floor(Math.random() * pool.length)], r = gain(B.id, Math.max(1, Z.lv[0]));
-    loot([{ mon: B.id, note: r.kind === 'star' ? L('升星！', 'Star up!') : r.kind === 'coins' ? L('已滿星，換成金幣', 'Max stars: coins') : L('新夥伴！', 'New friend!') }], L('寶箱', 'Chest')); jingle('crystal'); }
+    loot([{ mon: B.id, note: r.kind === 'star' ? L('升星！等級上限 +5', 'Star up! Level cap +5') : r.kind === 'coins' ? L('已滿星，換成金幣', 'Max stars: coins') : L('新夥伴！', 'New friend!') }], L('寶箱', 'Chest')); jingle('crystal'); }
   else if (k < 0.33) { const d = DICE_IDS[Math.min(4, Math.floor(ti / 2) + (Math.random() < 0.25 ? 1 : 0))]; S.free = S.free || {}; S.free[d] = (S.free[d] || 0) + 1; loot([{ die: d }], L('寶箱', 'Chest')); }
   else { const n = Math.round(Z.pay * (4 + Math.random() * 5) * high * (1 + teamBonus('treasure') + teamBonus('luck') * 0.5)); S.coins += n; S.earned = (S.earned || 0) + n; loot([{ coins: n }], L('寶箱', 'Chest')); }
   save();
@@ -438,7 +439,7 @@ function reveal(r, quick) {
   return new Promise((res) => {
     const B = MON[r.id], col = RARITY[r.ra].color; if (RARITIES.indexOf(r.ra) >= 3) jingle('crystal'); else sfx('chest');
     const o = h('div', ''); o.id = 'reveal'; o.style.setProperty('--rc', col); o.style.setProperty('--rg', col + '88');
-    const note = r.kind === 'new' ? L('新夥伴！', 'New friend!') : r.kind === 'star' ? L(`升星！ ${'★'.repeat(r.mon.star)}`, `Star up! ${'★'.repeat(r.mon.star)}`) : L(`已滿星，換成 🪙${fmt(r.coins)}`, `Max stars: 🪙${fmt(r.coins)}`);
+    const note = r.kind === 'new' ? L('新夥伴！', 'New friend!') : r.kind === 'star' ? L(`升星！ ${'★'.repeat(r.mon.star)} 等級上限 ${capOf(r.mon)}`, `Star up! ${'★'.repeat(r.mon.star)} Level cap ${capOf(r.mon)}`) : L(`已滿星，換成 🪙${fmt(r.coins)}`, `Max stars: 🪙${fmt(r.coins)}`);
     const c = h('div', 'panel rc', `<div class="rr">${r.ra}</div><img src="${art(r.id)}" alt=""><div class="big">${B.name}</div><div class="small">${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name} · No.${String(B.no).padStart(3, '0')} · ${traitText(B)}</div>${r.lucky ? `<div style="color:#7cf29a">${L('🍀 幸運！稀有度提升', '🍀 Lucky! One rarity higher')}</div>` : ''}<div style="margin-top:8px;color:var(--gold)">${note}</div><div class="small" style="margin-top:10px">${L('點一下繼續', 'Tap to continue')}</div>`);
     o.append(c); ui.append(o); const done = () => { o.remove(); res(); }; o.onclick = done; if (quick) setTimeout(done, 1600);
   });
@@ -490,7 +491,7 @@ function itemModal(id) {
   } else if (id === 'candy') {
     // which monster: the team first, then the strongest
     const list = [...S.mons].sort((a, b) => (S.team.includes(b.uid) - S.team.includes(a.uid)) || power(b) - power(a)), g = h('div', 'grid');
-    for (const mo of list.slice(0, 24)) { const B = MON[mo.id], cap = RARITY[B.ra].cap, c = card(B, mo, mo.lv >= cap ? ' unseen' : ''); c.onclick = () => { if (useItem('candy', mo)) { sfx('chest'); toast(L(`${B.name} 升到 Lv ${mo.lv}！`, `${B.name} is now Lv ${mo.lv}!`)); m.remove(); render(); } else toast(L('已經是等級上限', 'Already at its cap')); }; g.append(c); }
+    for (const mo of list.slice(0, 24)) { const B = MON[mo.id], cap = capOf(mo), c = card(B, mo, mo.lv >= cap ? ' unseen' : ''); c.onclick = () => { if (useItem('candy', mo)) { sfx('chest'); toast(L(`${B.name} 升到 Lv ${mo.lv}！`, `${B.name} is now Lv ${mo.lv}!`)); m.remove(); render(); } else toast(L('已經是等級上限', 'Already at its cap')); }; g.append(c); }
     box.append(h('div', 'small', L('選一隻怪物：', 'Pick a monster:')), g);
   } else box.append(h('div', 'small', L('不用按：放在背包裡，戰鬥時自動生效。', 'Nothing to press: it works from the bag in a fight.')));
   const m = modal(box);
@@ -502,7 +503,7 @@ function shopTab(w) {
   w.append(h('div', '', '<br>'));
   const g = h('div', 'grid');
   S.shop.forEach((it, i) => { const B = MON[it.id], c = card(B, null, it.sold ? ' unseen' : ''); const b = h('button', 'btn gold', it.sold ? L('已售出', 'Sold') : `🪙 ${fmt(it.price)}`); b.disabled = it.sold || S.coins < it.price;
-    b.onclick = (e) => { e.stopPropagation(); const r = buy(i); if (r) { sfx('chest'); toast(r.kind === 'new' ? L(`${B.name} 加入了！`, `${B.name} joined!`) : r.kind === 'star' ? L(`${B.name} 升星！`, `${B.name} star up!`) : `🪙 +${fmt(r.coins)}`); home(); render(); } };
+    b.onclick = (e) => { e.stopPropagation(); const r = buy(i); if (r) { sfx('chest'); toast(r.kind === 'new' ? L(`${B.name} 加入了！`, `${B.name} joined!`) : r.kind === 'star' ? L(`${B.name} 升星！等級上限 ${capOf(r.mon)}`, `${B.name} star up! Level cap ${capOf(r.mon)}`) : `🪙 +${fmt(r.coins)}`); home(); render(); } };
     c.append(b); c.onclick = () => showMon(B, null); g.append(c); });
   w.append(g);
   const rb = h('button', 'btn alt', `${L('換一批', 'Restock')} 🪙${fmt(restockCost())}`); rb.style.marginTop = '12px'; rb.disabled = S.coins < restockCost();
@@ -538,7 +539,7 @@ function synPanel(ids) {
 function showMon(B, m) {
   const box = h('div', ''), s = m ? stats(m) : { hp: B.hp, atk: B.atk, def: B.def, spd: B.spd };
   const d = h('div', 'detail', `<img src="${art(B.id)}" alt=""><div><div style="font-size:24px">${nick(B, m)}${m && m.nick ? `<span class="small"> · ${B.name}</span>` : ''}</div><div class="small">${LANG === 'en' ? '' : ''}No.${String(B.no).padStart(3, '0')} · <span style="color:${RARITY[B.ra].color}">${B.ra}</span> · ${ELEMENTS[B.el].icon} ${ELEMENTS[B.el].name}</div>`
-    + (m ? `<div class="stars">${'★'.repeat(m.star || 0)}${'☆'.repeat(RARITY[B.ra].stars - (m.star || 0))}</div><div>Lv ${m.lv} / ${RARITY[B.ra].cap}${m.lv < RARITY[B.ra].cap ? ` <span class="small">EXP ${m.xp}/${xpNeed(m.lv)}</span>` : ''}</div>` : '')
+    + (m ? `<div class="stars">${'★'.repeat(m.star || 0)}${'☆'.repeat(RARITY[B.ra].stars - (m.star || 0))}</div><div>Lv ${m.lv} / ${capOf(m)}${m.lv < capOf(m) ? ` <span class="small">EXP ${m.xp}/${xpNeed(m.lv)}</span>` : ''}</div>` : '')
     + `<table><tr><td>HP</td><td>${fmt(s.hp)}</td><td>${L('攻擊', 'ATK')}</td><td>${s.atk}</td></tr><tr><td>${L('防禦', 'DEF')}</td><td>${s.def}</td><td>${L('速度', 'SPD')}</td><td>${s.spd}</td></tr></table>`
     + `<div style="margin-top:6px;color:${TRAITS[B.trait].field ? 'var(--gold)' : '#9ad8ff'}">${L('特性一', 'Trait 1')}：${traitText(B)}<div class="small">${TRAITS[B.trait].desc}${TRAITS[B.trait].field ? L('（放在隊伍裡就有效）', ' (works while in the team)') : ''}</div></div>`
     + `<div style="margin-top:4px;color:#ffb8e0">${L('特性二', 'Trait 2')}：${trait2Text(B)}<div class="small">${TRAITS2[B.trait2].desc}${B.trait2 === 'partner' ? ` (${ELEMENTS[B.pe].icon} ${ELEMENTS[B.pe].name})` : ''}</div></div>`
@@ -548,7 +549,7 @@ function showMon(B, m) {
   if (m) {
     const row = h('div', 'row'); row.style.marginTop = '12px';
     const inT = S.team.includes(m.uid), t = h('button', 'btn', inT ? L('移出隊伍', 'Leave team') : L('加入隊伍', 'Join team'));
-    const cap = RARITY[B.ra].cap, tc = trainCost(m), tr = h('button', 'btn gold', m.lv >= cap ? L('已滿級', 'Max level') : `${L('訓練', 'Train')} 🪙${fmt(tc)}`); tr.disabled = m.lv >= cap || S.coins < tc;
+    const cap = capOf(m), tc = trainCost(m), tr = h('button', 'btn gold', m.lv >= cap ? L('已滿級', 'Max level') : `${L('訓練', 'Train')} 🪙${fmt(tc)}`); tr.disabled = m.lv >= cap || S.coins < tc;
     const sl = h('button', 'btn alt', `${L('賣掉', 'Sell')} 🪙${fmt(sellPrice(m))}`); sl.disabled = S.mons.length <= 1;
     const rn = h('button', 'btn alt', L('✏️ 改名', '✏️ Rename'));
     rn.onclick = () => { const v = prompt(L('幫牠取個名字（最多 12 個字，留空恢復原名）', 'A name for it (up to 12 letters; empty for its own)'), m.nick || ''); if (v === null) return; m.nick = v.trim().slice(0, 12) || undefined; save(); mm.remove(); render(); showMon(B, m); };

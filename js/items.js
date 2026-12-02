@@ -1,8 +1,8 @@
 // The medicine shop and the tamer's bag: potions that last a while (luck, coins, learning, strength, a guard, a seventh
 // monster in fights), a feather that raises a fallen monster once in a fight, and candy for a level. The bag holds a
 // few kinds of thing (slots, more for coins), each up to a stack.
-import { S, save, buffV, power } from './game.js?v=30';
-import { MON, RARITY } from './data.js?v=30';
+import { S, save, buffV, power, capOf } from './game.js?v=31';
+import { MON, RARITY } from './data.js?v=31';
 
 const T = (zh, en) => [zh, en];
 // buff: what the potion raises while it lasts (game.js buffV), v how much, min how many minutes
@@ -50,7 +50,7 @@ export function useItem(id, m) {
     return take(id);
   }
   if (id === 'candy') {
-    if (!m || m.lv >= RARITY[MON[m.id].ra].cap) return false;
+    if (!m || m.lv >= capOf(m)) return false;
     m.lv++; m.xp = 0; return take(id);
   }
   return false;

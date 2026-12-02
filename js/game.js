@@ -1,7 +1,7 @@
 // The tamer's state and the rules that change it: coins, the monsters owned (each with its level, experience and
 // stars), the team of six, the lands opened, the shop's stock, the book of monsters seen; buying, rolling dice,
 // training, selling, the rewards of a fight. Saved in the browser.
-import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS, folk } from './data.js?v=30';
+import { MON, MONSTERS, RARITY, RARITIES, DICE, ZONES, ZONE_IDS, STAGES, byRarity, COMBOS, folk } from './data.js?v=31';
 
 const KEY = 'prismdice-save-v1';
 export const S = { earned: 0, visited: { meadow: 1 }, pos: null, coins: 500, mons: [], team: [], zone: 'meadow', stage: { meadow: 1 }, best: { meadow: 0 }, seen: {}, owned: {}, shop: [], shopAt: 0, wins: 0, rolls: 0, uid: 1, lang: null };
@@ -32,6 +32,9 @@ export const buffV = (k) => { const b = S.buffs && S.buffs[k]; return b && b.unt
 export const trainCost = (m) => Math.round(8 * m.lv * m.lv * ({ N: 1, R: 1.4, SR: 2, SSR: 3, UR: 4.5 })[MON[m.id].ra]);
 export const sellPrice = (m) => Math.round(RARITY[MON[m.id].ra].sell * (1 + m.lv * 0.06) * (1 + (m.star || 0) * 0.5));
 
+// the highest level a monster can reach: its rarity's cap, and five more for every star
+export const capOf = (m) => RARITY[MON[m.id].ra].cap + 5 * (m.star || 0);
+
 // a new monster for the tamer: a second copy raises the first one's stars instead (to its rarity's limit), and a copy
 // beyond that is turned into coins (a new one comes at no more than its rarity's highest level, however strong it was
 // in the wild)
@@ -50,8 +53,8 @@ export function gain(id, lv = 1) {
 // a monster that comes with its own level and stars (traded): as a new one, or raising the stars of the one already owned
 export function gainExact(mon) {
   const r = gain(mon.id, Math.max(1, mon.lv | 0));
-  if (r.kind === 'new') { r.mon.star = Math.min(RARITY[MON[mon.id].ra].stars, mon.star | 0); }
-  else if (r.mon) r.mon.lv = Math.max(r.mon.lv, Math.min(RARITY[MON[mon.id].ra].cap, mon.lv | 0));
+  if (r.kind === 'new') { r.mon.star = Math.min(RARITY[MON[mon.id].ra].stars, mon.star | 0); r.mon.lv = Math.max(1, Math.min(capOf(r.mon), mon.lv | 0)); }
+  else if (r.mon) r.mon.lv = Math.max(r.mon.lv, Math.min(capOf(r.mon), mon.lv | 0));
   save(); return r;
 }
 // a monster given away (listed on the market): out of the box and the team
@@ -80,7 +83,7 @@ export function restock(force = false) {
 export function buy(i) { const it = S.shop[i]; if (!it || it.sold || S.coins < it.price) return null; S.coins -= it.price; it.sold = true; const r = gain(it.id); save(); return r; }
 export const restockCost = () => 50 + ZONE_IDS.indexOf(S.zone) * 120;
 
-export function train(m) { const c = trainCost(m), cap = RARITY[MON[m.id].ra].cap; if (m.lv >= cap || S.coins < c) return false; S.coins -= c; m.lv++; m.xp = 0; save(); return true; }
+export function train(m) { const c = trainCost(m), cap = capOf(m); if (m.lv >= cap || S.coins < c) return false; S.coins -= c; m.lv++; m.xp = 0; save(); return true; }
 export function sell(m) {
   if (S.mons.length <= 1) return false;
   S.coins += sellPrice(m); S.mons = S.mons.filter((x) => x !== m); S.team = S.team.filter((u) => u !== m.uid);
@@ -133,7 +136,7 @@ export function reward(zone, stage, won, team) {
   out.coins = Math.round(Z.pay * (1 + (stage - 1) * 0.12) * (stage === STAGES ? 3 : 1) * (0.9 + Math.random() * 0.2) * (1 + teamBonus('money'))); out.money = teamBonus('money');
   S.coins += out.coins; S.wins++; S.earned = (S.earned || 0) + out.coins;
   const xp = Math.round(12 * Math.pow(Z.lv[1], 1.25) * (stage === STAGES ? 2 : 1) * (1 + teamBonus('study')));
-  for (const u of S.team) { const m = byUid(u); if (!m) continue; const cap = RARITY[MON[m.id].ra].cap; m.xp += xp; let up = 0; while (m.lv < cap && m.xp >= xpNeed(m.lv)) { m.xp -= xpNeed(m.lv); m.lv++; up++; } if (m.lv >= cap) m.xp = 0; if (up) out.ups.push([m, up]); }
+  for (const u of S.team) { const m = byUid(u); if (!m) continue; const cap = capOf(m); m.xp += xp; let up = 0; while (m.lv < cap && m.xp >= xpNeed(m.lv)) { m.xp -= xpNeed(m.lv); m.lv++; up++; } if (m.lv >= cap) m.xp = 0; if (up) out.ups.push([m, up]); }
   const cur = S.stage[zone] || 1;
   if (stage >= cur) { S.stage[zone] = Math.min(STAGES, stage + 1); S.best[zone] = Math.max(S.best[zone] || 0, stage); }
   if (stage === STAGES) { const nx = ZONE_IDS[ZONE_IDS.indexOf(zone) + 1]; if (nx && !S.stage[nx]) { S.stage[nx] = 1; S.best[nx] = 0; out.opened = nx; } }

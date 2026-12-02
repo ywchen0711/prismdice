@@ -7,10 +7,10 @@
 // abyss lie two more lands: the Dragon Trench under the Eastern Sea and the Underworld beneath Emberpeak, their kings
 // on their thrones (the Underworld's gate opens once the Dragon King is beaten).
 import * as THREE from 'three';
-import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC, TRENCH, HELL } from './pw/world.js?v=30';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC, TRENCH, HELL } from './pw/world.js?v=31';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, RARITY, RARITIES, folk } from './data.js?v=30';
-import { foes, bondFoes } from './game.js?v=30';
+import { ZONES, ZONE_IDS, MON, RARITY, RARITIES, folk } from './data.js?v=31';
+import { foes, bondFoes } from './game.js?v=31';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
