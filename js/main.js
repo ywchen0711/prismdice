@@ -4,16 +4,16 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal, folk } from './data.js?v=31';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=31';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM, capOf } from './game.js?v=31';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=31';
-import { REGIONS, regionAt3 } from './pw/world.js?v=31';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal, folk } from './data.js?v=32';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=32';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM, capOf } from './game.js?v=32';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=32';
+import { REGIONS, regionAt3 } from './pw/world.js?v=32';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=31';
-import { fight, REACT, MARK_ICON } from './battle.js?v=31';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=31';
-import { openRace } from './race.js?v=31';
+import { Stage, Die } from './stage.js?v=32';
+import { fight, REACT, MARK_ICON } from './battle.js?v=32';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=32';
+import { openRace } from './race.js?v=32';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -164,8 +164,8 @@ async function home() {
   const team = S.team.map(byUid).filter(Boolean);
   st.clearMons(); st.orbit = false; st.camT = null; st.worldZone = 'meadow'; st.show(true); st.scene.background = new THREE.Color(0x9adcff);
   if (!world.placed) { const p = world.safePlace(S.pos); world.place(p || world.start); if (!p) S.pos = null; world.placed = true; }
-  // the Gate of Ghosts stands open once the Dragon King has been beaten
-  if (S.legends && S.legends.aoguang) world.openGate('hell');
+  // the Gate of Ghosts stands open from the start (the Eighteen Hells no longer wait for the Dragon King)
+  world.openGate('hell');
   world.setTeam(team.map((m) => m.id)); world.paused = tab !== 'world'; world.reg = null; goLive();
 }
 // generating the land takes a few seconds the first time
@@ -394,8 +394,7 @@ async function go(z, stage, wild) {
   if (won) jingle('victory'); else jingle('gameover');
   const res = h('div', 'panel', `<div class="t">${won ? L('勝利！', 'Victory!') : L('落敗…', 'Defeated…')}</div>`
     + (won ? `<div class="c">🪙 +${fmt(r.coins)}</div>` + r.ups.map(([m, n]) => `<div>${MON[m.id].name} Lv ${m.lv} <span style="color:var(--good)">▲${n}</span></div>`).join('') : `<div class="small">${L('試試別的屬性，或花金幣訓練、擲骰子找更強的夥伴。', 'Try other elements, train with coins, or roll dice for stronger friends.')}</div>`)
-    + (joined ? `<div style="color:var(--gold);margin-top:6px">✨ ${MON[joined.mon.id].name} ${joined.kind === 'new' ? L('加入了你的隊伍！', 'joins you!') : L('升星！', 'star up!')}</div>` : '')
-    + (won && wild && wild.legend === 'aoguang' ? `<div style="color:var(--bad);margin-top:6px">👹 ${L('熔岩峰南坡的鬼門關打開了……十八層地獄在等你。', 'The Gate of Ghosts on Emberpeak\'s south slope has opened... the Eighteen Hells await.')}</div>` : ''));
+    + (joined ? `<div style="color:var(--gold);margin-top:6px">✨ ${MON[joined.mon.id].name} ${joined.kind === 'new' ? L('加入了你的隊伍！', 'joins you!') : L('升星！', 'star up!')}</div>` : ''));
   res.id = 'result'; ui.append(res);
   const row = h('div', 'row'); row.style.justifyContent = 'center'; row.style.marginTop = '12px';
   const back = h('button', 'btn', L('繼續探索', 'Explore on'));

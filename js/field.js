@@ -7,10 +7,10 @@
 // abyss lie two more lands: the Dragon Trench under the Eastern Sea and the Underworld beneath Emberpeak, their kings
 // on their thrones (the Underworld's gate opens once the Dragon King is beaten).
 import * as THREE from 'three';
-import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC, TRENCH, HELL } from './pw/world.js?v=31';
+import { generate, buildChunk, setAtlas, W, WX, WZ, WY, SEA, CHUNK, get, set, solid, seeThrough, B, regionAt, regionAt3, REGIONS, ground, PARKOUR, GATES, standAt, VAEL, DEEP, NOON, SPIRE, TOWER, SKY, SKYC, TRENCH, HELL } from './pw/world.js?v=32';
 import { input, setupInput, pollInput, endInput } from './pw/input.js';
-import { ZONES, ZONE_IDS, MON, RARITY, RARITIES, folk } from './data.js?v=31';
-import { foes, bondFoes } from './game.js?v=31';
+import { ZONES, ZONE_IDS, MON, RARITY, RARITIES, folk } from './data.js?v=32';
+import { foes, bondFoes } from './game.js?v=32';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // which band of monsters each region holds (villages and the docks: none)
@@ -36,7 +36,7 @@ export const PLACES = [
   { id: 'clocktower', kind: 'sky', icon: '⚙️', at: [TOWER.x, TOWER.z], how: ['機關島上的高塔，一層層往上爬', 'the tower on Clockwork Isle: climb floor by floor'] },
   { id: 'skycity', kind: 'sky', icon: '🏰', at: [SKYC.x, SKYC.z], how: ['舊大陸東岸外海上的小島，爬上繞著白塔的長長階梯', "an islet in the sea off the old land's east coast: climb the long stair round the white tower"] },
   { id: 'trench', kind: 'sea', icon: '🐉', at: TRENCH.c, how: ['機關島南方的海溝，從小島潛水下去，龍宮在海底', 'the trench in the sea south of Clockwork Isle: dive from the islet; the palace is on the sea floor'] },
-  { id: 'hell', kind: 'cave', icon: '👹', at: [HELL.x, HELL.z], how: ['熔岩峰南坡的鬼門關，打倒東海龍王後才會打開', 'the Gate of Ghosts on the south slope of Emberpeak, opened once the Dragon King is beaten'] },
+  { id: 'hell', kind: 'cave', icon: '👹', at: [HELL.x, HELL.z], how: ['熔岩峰南坡的鬼門關（一開始就開著）', 'the Gate of Ghosts on the south slope of Emberpeak (open from the start)'] },
 ];
 // the body that bumps into things: about as tall as the picture of the leader
 const PW = 0.3, PH = 1.1;
