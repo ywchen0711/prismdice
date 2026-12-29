@@ -4,16 +4,16 @@
 import * as THREE from 'three';
 import { L, LANG, setLang } from './i18n.js';
 import { initAudio, playMusic, sfx, jingle, music, setMusic } from './audio.js';
-import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal, folk } from './data.js?v=32';
-import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=32';
-import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM, capOf } from './game.js?v=32';
-import { Field, TIER, tierAt, PLACES } from './field.js?v=32';
-import { REGIONS, regionAt3 } from './pw/world.js?v=32';
+import { MON, MONSTERS, ELEMENTS, RARITY, RARITIES, DICE, DICE_IDS, ZONES, ZONE_IDS, STAGES, art, TRAITS, traitText, SKILLS, TRAITS2, trait2Text, SYNERGY, COMBOS, teamSynergy, synVal, folk } from './data.js?v=33';
+import { ITEMS, ITEM_IDS, STACK, BAG_MAX, bagSlots, bagUsed, have, buyItem, expandBag, expandCost, useItem, running, fightKit } from './items.js?v=33';
+import { S, load, save, hasSave, reset, stats, power, teamPower, byUid, trainCost, sellPrice, xpNeed, teamBonus, roll, restock, buy, restockCost, train, sell, toggleTeam, foes, reward, zoneOpen, gain, gainExact, remove, hooks, SAVE_KEY, TEAM, capOf } from './game.js?v=33';
+import { Field, TIER, tierAt, PLACES } from './field.js?v=33';
+import { REGIONS, regionAt3 } from './pw/world.js?v=33';
 import * as NET from './online.js?v=5';
-import { Stage, Die } from './stage.js?v=32';
-import { fight, REACT, MARK_ICON } from './battle.js?v=32';
-import { OPTS, PRESETS, aiOf } from './ai.js?v=32';
-import { openRace } from './race.js?v=32';
+import { Stage, Die } from './stage.js?v=33';
+import { fight, REACT, MARK_ICON } from './battle.js?v=33';
+import { OPTS, PRESETS, aiOf } from './ai.js?v=33';
+import { openRace } from './race.js?v=33';
 
 const $ = (s) => document.querySelector(s);
 const ui = $('#ui'), fly = $('#fly');
@@ -588,7 +588,7 @@ function title() {
   ui.innerHTML = ''; const t = h('div', ''); t.id = 'title';
   t.innerHTML = `<h1>${L('晶骰萌獸', 'Prismdice')}</h1><div class="sub">${L('Prismdice · 擲骰收集 400 隻萌獸', '晶骰萌獸 · Roll dice, collect 400 cuties')}</div><div class="small" style="position:absolute;right:12px;bottom:10px">v${window.PD_VER || ''}</div>`;
   const go1 = h('button', 'btn', hasSave() ? L('繼續', 'Continue') : L('開始冒險', 'Start'));
-  go1.onclick = async () => { initAudio(); sfx('ok'); go1.disabled = true; if (!load()) newGame(); start(); };
+  go1.onclick = async () => { initAudio(); sfx('ok'); go1.disabled = true; if (!cloudDone) { go1.textContent = L('同步雲端存檔中…', 'Syncing cloud save…'); await cloudReady; } if (!load()) newGame(); start(); };
   t.append(go1);
   if (hasSave()) { const n = h('button', 'btn alt', L('重新開始', 'New game')); n.onclick = () => { if (confirm(L('要刪除存檔重新開始嗎？', 'Delete the save and start over?'))) reset(); }; t.append(n); }
   const lang = h('button', 'btn alt', LANG === 'en' ? '中文' : 'English'); lang.onclick = () => { setLang(LANG === 'en' ? 'zh' : 'en'); title(); }; t.append(lang);
@@ -605,7 +605,10 @@ function starter() {
 }
 document.addEventListener('pointerdown', () => initAudio(), { passive: true });
 // online first (the lobby's account and the cloud copy of the save), then the title; a local copy simply plays offline
-NET.init(SAVE_KEY).then(() => { if (document.getElementById('title')) title(); });
+// 「繼續」要等雲端存檔拉下來才載入：不然先讀到這台裝置的舊存檔，一存檔就把別台（手機）較新的雲端存檔蓋掉
+const cloudReady = Promise.race([NET.init(SAVE_KEY).catch(() => false), new Promise((r) => setTimeout(() => r(false), 8000))]);
+let cloudDone = false;
+cloudReady.then(() => { cloudDone = true; if (document.getElementById('title')) title(); });
 title();
 // ---------------------------------------------------------------- online: the leaderboard and the market
 function pushScore(force) { const best = [...S.mons].sort((a, b) => power(b) - power(a))[0]; NET.postScore({ name: NET.myName() || L('無名馴獸師', 'Nameless tamer'), power: teamPower(), book: Object.keys(S.owned).length, wealth: S.earned || 0, ace: best ? best.id : null }, force); }
